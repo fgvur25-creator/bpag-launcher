@@ -689,18 +689,6 @@ function renderPrimaryPlayButton() {
   label.textContent = 'PLAY GAME';
 }
 
-function updateDiscordStatusUi(rpcStatus) {
-  const pill = el('discordStatusPill');
-  if (!pill || !rpcStatus) return;
-  pill.classList.remove('ok', 'err');
-  if (rpcStatus.status === 'connected') {
-    pill.classList.add('ok');
-  } else if (rpcStatus.status === 'error') {
-    pill.classList.add('err');
-  }
-  pill.textContent = rpcStatus.message || rpcStatus.status || '-';
-}
-
 function populateSettingsForm(cfg, exeInfo) {
   el('inputExePath').value = cfg.executablePath || '';
   el('inputInstallDir').value = cfg.installDir || '';
@@ -715,9 +703,6 @@ function populateSettingsForm(cfg, exeInfo) {
   el('chkLarpDsTriggers').checked = cfg.larpDsTriggers !== false;
   el('chkLarpMfgUnlocker').checked = Boolean(cfg.larpMfgUnlocker);
   el('chkLarpHdr').checked = Boolean(cfg.larpHdr);
-  if (el('chkDiscordRpcEnabled')) el('chkDiscordRpcEnabled').checked = cfg.discordRpcEnabled !== false;
-  if (el('inputDiscordClientId')) el('inputDiscordClientId').value = cfg.discordClientId || '';
-  if (el('inputDiscordLargeImage')) el('inputDiscordLargeImage').value = cfg.discordLargeImage || 'gta6';
 
   togglePresetSections(cfg.enginePreset);
   setLarpStatusUi(state.larpInfo, cfg.enginePreset);
@@ -740,10 +725,7 @@ function collectSettingsFromForm() {
     larpTrainer: el('chkLarpTrainer').checked,
     larpDsTriggers: el('chkLarpDsTriggers').checked,
     larpMfgUnlocker: el('chkLarpMfgUnlocker').checked,
-    larpHdr: el('chkLarpHdr').checked,
-    discordRpcEnabled: el('chkDiscordRpcEnabled')?.checked !== false,
-    discordClientId: el('inputDiscordClientId')?.value.trim() || '',
-    discordLargeImage: el('inputDiscordLargeImage')?.value.trim() || 'gta6'
+    larpHdr: el('chkLarpHdr').checked
   };
 }
 
@@ -1374,9 +1356,6 @@ function bindEvents() {
       showToast(res?.error || 'ไม่สามารถสร้างทางลัดได้', 'error');
     }
   });
-  el('btnOpenDiscordPortal')?.addEventListener('click', () => {
-    window.launcherAPI.files.openDiscordPortal();
-  });
 
   [
     'inputExePath',
@@ -1391,10 +1370,7 @@ function bindEvents() {
     'chkLarpTrainer',
     'chkLarpDsTriggers',
     'chkLarpMfgUnlocker',
-    'chkLarpHdr',
-    'chkDiscordRpcEnabled',
-    'inputDiscordClientId',
-    'inputDiscordLargeImage'
+    'chkLarpHdr'
   ].forEach((id) => {
     const node = el(id);
     const eventName = node.tagName === 'SELECT' || node.type === 'checkbox' ? 'change' : 'input';
@@ -1475,7 +1451,6 @@ function bindEvents() {
   });
 
   window.launcherAPI.game.onLog((entry) => appendLogLine(entry));
-  window.launcherAPI.game.onDiscordStatusChange((status) => updateDiscordStatusUi(status));
   window.launcherAPI.larp.onReleasesUpdated((payload) => applyLiveReleasesUpdate(payload));
   window.launcherAPI.larp.onReleasesSyncStatus((status) => {
     if (status?.checkedAt) {
@@ -1487,14 +1462,12 @@ function bindEvents() {
 async function init() {
   bindEvents();
 
-  const [cfgRes, specs, gameStatus, gpuInfo, discordStatus] = await Promise.all([
+  const [cfgRes, specs, gameStatus, gpuInfo] = await Promise.all([
     window.launcherAPI.config.get(),
     window.launcherAPI.config.getSystemSpecs(),
     window.launcherAPI.game.getStatus(),
-    window.launcherAPI.larp.getGpuInfo(),
-    window.launcherAPI.game.getDiscordStatus()
+    window.launcherAPI.larp.getGpuInfo()
   ]);
-  updateDiscordStatusUi(discordStatus);
 
   state.config = cfgRes.config;
   state.exeInfo = cfgRes.exeInfo;
