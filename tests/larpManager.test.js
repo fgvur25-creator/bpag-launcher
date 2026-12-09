@@ -131,6 +131,14 @@ test('larpManager autoDetectGameExe locates game_scarlett_master.exe from custom
     fs.writeFileSync(path.join(larpDir, 'game-dir.txt'), `${nestedGameDir}\n`, 'utf8');
     const foundByTxt = autoDetectGameExe(larpDir, []);
     assert.equal(foundByTxt, scarlettExe);
+
+    fs.mkdirSync(path.join(larpDir, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(larpDir, 'bin', 'larp.exe'), 'MZ');
+    fs.writeFileSync(path.join(larpDir, 'controls.example.ini'), 'profile = classic\n');
+    syncLarpConfigFiles(larpDir, { executablePath: scarlettExe, larpFrameRate: '60', larpStreamBudget: 'default' });
+    assert.equal(readLarpGameDirTxt(larpDir), nestedGameDir);
+    assert.equal(fs.existsSync(path.join(larpDir, 'controls.ini')), true);
+    assert.equal(fs.existsSync(path.join(larpDir, 'options.ini')), true);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

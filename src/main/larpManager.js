@@ -44,36 +44,54 @@ const SKIP_SCAN_DIRS = new Set([
   'system volume information',
   'windowsapps',
   'recovery',
-  '.git'
+  '.git',
+  'msocache',
+  'perflogs',
+  'boot',
+  'efi',
+  'winsxs'
 ]);
 
 function getDefaultGameSearchRoots(larpDir) {
-  const roots = [];
+  const priorityRoots = [];
+  const driveRoots = [];
+
   if (larpDir) {
-    roots.push(path.dirname(path.resolve(larpDir)));
+    const resolvedLarp = path.resolve(larpDir);
+    priorityRoots.push(
+      path.dirname(resolvedLarp),
+      path.resolve(resolvedLarp, '..', '..'),
+      path.resolve(resolvedLarp, '..', '..', '..')
+    );
   }
 
-  const userProfile = process.env.USERPROFILE || '';
+  const userProfile = process.env.USERPROFILE || os.homedir() || '';
   if (userProfile) {
-    for (const sub of ['Downloads', 'Desktop', 'Documents']) {
+    for (const sub of [
+      'Downloads',
+      'Desktop',
+      'Documents',
+      path.join('OneDrive', 'Desktop'),
+      path.join('OneDrive', 'Downloads'),
+      path.join('OneDrive', 'Documents')
+    ]) {
       const p = path.join(userProfile, sub);
-      if (isDirSafe(p)) roots.push(p);
+      if (isDirSafe(p)) priorityRoots.push(p);
     }
   }
 
-  const driveLetters = ['C', 'D', 'E', 'F', 'G'];
-  const commonSubdirs = ['TeraBoxDownload', 'Games', 'Game', 'XboxGames', 'Xbox', 'GTA6', 'Scarlett'];
-  for (const letter of driveLetters) {
-    const driveRoot = `${letter}:\\`;
+  const commonSubdirs = ['TeraBoxDownload', 'Games', 'Game', 'XboxGames', 'Xbox', 'GTA6', 'GTA VI', 'Scarlett', 'Download', 'Downloads'];
+  for (let code = 67; code <= 90; code += 1) {
+    const driveRoot = `${String.fromCharCode(code)}:\\`;
     if (!isDirSafe(driveRoot)) continue;
     for (const sub of commonSubdirs) {
       const candidate = path.join(driveRoot, sub);
-      if (isDirSafe(candidate)) roots.push(candidate);
+      if (isDirSafe(candidate)) priorityRoots.push(candidate);
     }
-    roots.push(driveRoot);
+    driveRoots.push(driveRoot);
   }
 
-  return [...new Set(roots.map((r) => path.resolve(r)))];
+  return [...new Set([...priorityRoots, ...driveRoots].map((r) => path.resolve(r)))];
 }
 
 function autoDetectGameExe(larpDir, customRoots = null) {
@@ -93,8 +111,8 @@ function autoDetectGameExe(larpDir, customRoots = null) {
 
   const queue = roots.map((dir) => ({ dir, depth: 0 }));
   const visited = new Set();
-  const maxDepth = 3;
-  const maxDirs = 800;
+  const maxDepth = 4;
+  const maxDirs = 2500;
 
   while (queue.length > 0 && visited.size < maxDirs) {
     const { dir, depth } = queue.shift();
@@ -283,6 +301,7 @@ function syncLarpConfigFiles(larpDir, config) {
   ].join('\r\n');
 
   fs.writeFileSync(path.join(resolvedLarpDir, 'options.ini'), optionsContent, 'utf8');
+  ensureControlsIni(resolvedLarpDir);
 }
 
 function ensureControlsIni(larpDir) {

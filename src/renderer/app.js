@@ -490,8 +490,9 @@ async function handleDownloadAndInstallRelease(releaseItem, asset, packageType) 
     renderAll();
     populateSettingsForm(state.config, state.exeInfo);
     const installedDir = res.larpInfo?.larpDir || res.config?.larpDir || '';
+    const autoCfgText = res.exeInfo?.valid ? ' + ตั้งค่าตัวเกมอัตโนมัติแล้ว' : '';
     showToast(
-      `ติดตั้ง ${asset.name} สำเร็จที่ ${installedDir}`,
+      `ติดตั้ง ${asset.name} สำเร็จ${autoCfgText}`,
       'success',
       installedDir ? { label: 'เปิดที่อยู่ไฟล์', onClick: () => openInstalledLarpLocation(installedDir) } : null
     );
@@ -1247,6 +1248,24 @@ async function launchGame() {
     return;
   }
 
+  if (!state.exeInfo?.valid && state.config?.enginePreset === 'larp') {
+    showToast('กำลังค้นหา game_scarlett_master.exe และตั้งค่า Larp อัตโนมัติ...', 'info');
+    const autoRes = await window.launcherAPI.larp.autoFindGame();
+    if (autoRes?.ok) {
+      state.config = autoRes.config;
+      state.exeInfo = autoRes.exeInfo;
+      state.larpInfo = autoRes.larpInfo;
+      state.coverUrl = autoRes.coverUrl || state.coverUrl;
+      state.launchPreview = autoRes.launchPreview;
+      renderAll();
+      populateSettingsForm(state.config, state.exeInfo);
+      showToast('พบตัวเกมและตั้งค่า Larp อัตโนมัติแล้ว กำลังเปิดเกม...', 'success');
+    } else {
+      showToast('ไม่พบ game_scarlett_master.exe อัตโนมัติ — กรุณาเลือกโฟลเดอร์ตัวเกม', 'info');
+      await handleBrowseGameFolder(true);
+    }
+  }
+
   if (!state.exeInfo?.valid) {
     showToast('กรุณาเลือกไฟล์เกม (.exe) ก่อนกดเปิดเกม', 'error');
     switchTab('larp-installer');
@@ -1257,6 +1276,14 @@ async function launchGame() {
   if (!res.ok) {
     showToast(res.error, 'error');
   } else {
+    if (res.config) {
+      state.config = res.config;
+      state.exeInfo = res.exeInfo;
+      state.larpInfo = res.larpInfo;
+      state.launchPreview = res.launchPreview;
+      renderAll();
+      populateSettingsForm(state.config, state.exeInfo);
+    }
     showToast('กำลังเปิดเกม...', 'success');
   }
 }

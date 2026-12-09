@@ -138,6 +138,24 @@ function launchConfiguredGame() {
     return { ok: false, error: 'เกมกำลังทำงานอยู่แล้ว' };
   }
 
+  if ((currentConfig?.enginePreset || 'larp') === 'larp' && currentConfig?.larpDir) {
+    const hasValidExe = currentConfig.executablePath &&
+      fs.existsSync(currentConfig.executablePath) &&
+      path.basename(currentConfig.executablePath).toLowerCase() !== 'larp.exe';
+    if (!hasValidExe) {
+      const detectedExe = autoDetectGameExe(currentConfig.larpDir);
+      if (detectedExe) {
+        currentConfig = saveConfig(configFilePath, {
+          ...currentConfig,
+          executablePath: detectedExe,
+          installDir: path.dirname(detectedExe)
+        }, defaultInstallDir, defaultLarpDir);
+        syncLarpConfigFiles(currentConfig.larpDir, currentConfig);
+        appendLog('info', `พบ game_scarlett_master.exe และตั้งค่า Larp (game-dir.txt) อัตโนมัติ: ${detectedExe}`);
+      }
+    }
+  }
+
   let activeDataDir = resolvePreferredSaveDataDir(currentConfig);
   if ((currentConfig?.enginePreset || 'larp') === 'larp' && currentConfig?.larpDir) {
     const savePrep = syncConfiguredSaveLocations(currentConfig);
@@ -303,7 +321,7 @@ function launchConfiguredGame() {
       }
     });
 
-    return { ok: true, pid: child.pid };
+    return { ok: true, pid: child.pid, ...buildConfigResponse() };
   } catch (err) {
     playLogStream?.end();
     activeGameProcess = null;
