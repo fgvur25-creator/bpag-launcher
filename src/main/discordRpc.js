@@ -53,7 +53,7 @@ function buildPresenceActivity(config = {}, startEpochSec = Math.floor(Date.now(
   const buttonLabel = (config.discordButtonLabel || 'BPAG Launcher').trim().slice(0, 32);
   const buttonUrl = /^https?:\/\//i.test(config.discordButtonUrl || '')
     ? config.discordButtonUrl.trim()
-    : 'https://github.com/larpcity/larp/releases';
+    : 'https://github.com/fgvur25-creator/bpag-launcher/releases';
 
   const activity = {
     name: 'GTA VI',
@@ -125,7 +125,7 @@ function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFacto
     details: 'In the launcher',
     state: 'Getting ready to play',
     buttonLabel: 'BPAG Launcher',
-    buttonUrl: 'https://github.com/larpcity/larp/releases'
+    buttonUrl: 'https://github.com/fgvur25-creator/bpag-launcher/releases'
   };
   let socket = null;
   let rxBuffer = Buffer.alloc(0);
@@ -287,7 +287,7 @@ function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFacto
         details: String(nextConfig.discordDetails || 'In the launcher').trim(),
         state: String(nextConfig.discordState || 'Getting ready to play').trim(),
         buttonLabel: String(nextConfig.discordButtonLabel || 'BPAG Launcher').trim(),
-        buttonUrl: String(nextConfig.discordButtonUrl || 'https://github.com/larpcity/larp/releases').trim()
+        buttonUrl: String(nextConfig.discordButtonUrl || 'https://github.com/fgvur25-creator/bpag-launcher/releases').trim()
       };
 
       if (!enabled) {

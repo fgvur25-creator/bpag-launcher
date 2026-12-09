@@ -62,7 +62,7 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
     discordDetails: 'In the launcher',
     discordState: 'Getting ready to play',
     discordButtonLabel: 'BPAG Launcher',
-    discordButtonUrl: 'https://github.com/larpcity/larp/releases',
+    discordButtonUrl: 'https://github.com/fgvur25-creator/bpag-launcher/releases',
     onLaunchAction: 'minimize',
     totalPlaySeconds: 0,
     lastPlayedAt: null

@@ -3,7 +3,7 @@
 แอพเดสก์ท็อป Game Launcher สำหรับ Windows สร้างด้วย Electron พร้อมตัวจัดการ **LarpCity** (`bin\larp.exe`) ภายในตัวรันเชอร์
 
 ## วิธีดาวน์โหลดไปใช้งาน (สำหรับผู้ใช้ทั่วไป)
-1. ไปที่หน้า **[Releases](../../releases)** ด้านขวา แล้วดาวน์โหลดไฟล์ **`BPAG-Launcher-win-x64.zip`** เวอร์ชันล่าสุด
+1. ไปที่หน้า **[Releases](https://github.com/fgvur25-creator/bpag-launcher/releases)** ด้านขวา แล้วดาวน์โหลดไฟล์ **`BPAG-Launcher-win-x64.zip`** เวอร์ชันล่าสุด
 2. แตกไฟล์ `.zip` ออกมาทั้งโฟลเดอร์ (ไม่ต้องติดตั้ง Node.js)
 3. ดับเบิลคลิก **`BPAG Launcher.exe`** เพื่อเปิดรันเชอร์ (เปิดครั้งแรกจะสร้างทางลัดบน Desktop และค้นหาใน Windows Search ให้อัตโนมัติ)
 4. กด **"เลือกโฟลเดอร์เกม..."** เพื่อเลือกโฟลเดอร์ที่มีไฟล์ `game_scarlett_master.exe` แล้วกด **PLAY** ได้ทันที
