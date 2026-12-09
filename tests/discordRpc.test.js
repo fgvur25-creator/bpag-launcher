@@ -42,7 +42,7 @@ test('buildPresenceActivity sets exact GTA VI launcher presence with BPAG Launch
   assert.match(act.assets.large_image, /^https:\/\/cdn\.discordapp\.com\/app-icons\/1445160676522856458\//);
   assert.equal(act.assets.large_text, 'GTA VI');
   assert.equal(act.buttons[0].label, 'BPAG Launcher');
-  assert.match(act.buttons[0].url, /^https:\/\//);
+  assert.equal(act.buttons[0].url, 'https://github.com/fgvur25-creator/bpag-launcher');
 });
 
 test('createDiscordRpcClient handshakes and sends SET_ACTIVITY on READY', async () => {

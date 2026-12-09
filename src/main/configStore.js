@@ -62,7 +62,7 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
     discordDetails: 'In the launcher',
     discordState: 'Getting ready to play',
     discordButtonLabel: 'BPAG Launcher',
-    discordButtonUrl: 'https://github.com/fgvur25-creator/bpag-launcher/releases',
+    discordButtonUrl: 'https://github.com/fgvur25-creator/bpag-launcher',
     onLaunchAction: 'minimize',
     totalPlaySeconds: 0,
     lastPlayedAt: null
@@ -169,7 +169,10 @@ function sanitizeConfig(rawConfig, defaultInstallDir = '', defaultLarpDir = '') 
     discordButtonLabel: typeof raw.discordButtonLabel === 'string' && raw.discordButtonLabel.trim()
       ? raw.discordButtonLabel.trim().slice(0, 32)
       : defaults.discordButtonLabel,
-    discordButtonUrl: typeof raw.discordButtonUrl === 'string' && /^https?:\/\//i.test(raw.discordButtonUrl.trim())
+    discordButtonUrl: typeof raw.discordButtonUrl === 'string' &&
+      /^https?:\/\//i.test(raw.discordButtonUrl.trim()) &&
+      raw.discordButtonUrl.trim() !== 'https://github.com/larpcity/larp/releases' &&
+      raw.discordButtonUrl.trim() !== 'https://github.com/fgvur25-creator/bpag-launcher/releases'
       ? raw.discordButtonUrl.trim().slice(0, 256)
       : defaults.discordButtonUrl,
     onLaunchAction: ON_LAUNCH_ACTIONS.includes(raw.onLaunchAction) ? raw.onLaunchAction : defaults.onLaunchAction,
