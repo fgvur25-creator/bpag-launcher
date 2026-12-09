@@ -1,0 +1,8 @@
+node_modules/
+.tools/
+dist/
+runtime/
+game-client/
+BPAG Launcher.exe
+*.log
+launcher-config.json
