@@ -2,6 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const { TITLE_ID, inspectTitleSaveDir, copySaveContainer } = require('./saveManager');
 
 function isFileSafe(filePath) {
   try {
@@ -189,7 +190,7 @@ function countFilesShallow(dirPath) {
   }
 }
 
-function inspectLarpRuntime(larpDir, executablePath = '') {
+function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
   const resolvedLarpDir = normalizeLarpDir(larpDir);
   const larpExePath = resolvedLarpDir ? path.join(resolvedLarpDir, 'bin', 'larp.exe') : '';
   const buildTxtPath = resolvedLarpDir ? path.join(resolvedLarpDir, 'BUILD.txt') : '';
@@ -210,7 +211,10 @@ function inspectLarpRuntime(larpDir, executablePath = '') {
   const hasFsr = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'fsr')));
   const hasOptionsIni = Boolean(resolvedLarpDir && isFileSafe(path.join(resolvedLarpDir, 'options.ini')));
   const hasCache = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'cache')));
-  const hasData = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'data')));
+  const localDataDir = resolvedLarpDir ? path.join(resolvedLarpDir, 'data') : '';
+  const effectiveDataDir = activeDataDir ? path.resolve(activeDataDir) : localDataDir;
+  const saveInfo = inspectTitleSaveDir(effectiveDataDir);
+  const hasData = Boolean(effectiveDataDir && isDirSafe(effectiveDataDir));
   const hasControlsIni = Boolean(resolvedLarpDir && isFileSafe(path.join(resolvedLarpDir, 'controls.ini')));
   const defenderScriptPath = resolvedLarpDir
     ? path.join(resolvedLarpDir, '2b-Optional-Defender-Exclusion-RunAsAdmin.bat')
@@ -235,8 +239,11 @@ function inspectLarpRuntime(larpDir, executablePath = '') {
     hasOptionsIni,
     hasCache,
     hasData,
+    saveDataDir: effectiveDataDir,
+    saveTitleDir: saveInfo.titleDir,
     cacheEntries: hasCache ? countFilesShallow(path.join(resolvedLarpDir, 'cache')) : 0,
-    dataEntries: hasData ? countFilesShallow(path.join(resolvedLarpDir, 'data')) : 0,
+    dataEntries: saveInfo.savesFileCount,
+    storageEntries: saveInfo.storageFileCount,
     hasControlsIni,
     hasDefenderScript,
     defenderScriptPath,
@@ -377,14 +384,34 @@ function importLarpZip(zipPath, targetLarpDir, options = {}) {
 }
 
 function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
+  const rawResolved = oldLarpDir ? path.resolve(String(oldLarpDir)) : '';
   const sourceLarp = normalizeLarpDir(oldLarpDir);
   const targetLarp = path.resolve(targetLarpDir);
 
-  if (!sourceLarp || !isDirSafe(sourceLarp)) {
-    throw new Error('ไม่พบโฟลเดอร์ Larp ต้นทาง');
+  if (!rawResolved || !isDirSafe(rawResolved)) {
+    throw new Error('ไม่พบโฟลเดอร์ต้นทาง');
   }
   if (path.resolve(sourceLarp).toLowerCase() === targetLarp.toLowerCase()) {
     throw new Error('โฟลเดอร์ต้นทางและปลายทางต้องไม่ใช่โฟลเดอร์เดียวกัน');
+  }
+
+  // Allow user to select a save container folder (data\ or 7952987A) directly
+  const directSaveCheck = inspectTitleSaveDir(rawResolved);
+  const isDirectSaveDir =
+    path.basename(rawResolved).toLowerCase() === 'data' ||
+    path.basename(rawResolved).toUpperCase() === TITLE_ID ||
+    directSaveCheck.hasSavesDir ||
+    directSaveCheck.hasStorageDir;
+
+  if (isDirectSaveDir && !isFileSafe(path.join(sourceLarp, 'bin', 'larp.exe'))) {
+    if (!directSaveCheck.hasSavesDir && !directSaveCheck.hasStorageDir) {
+      throw new Error(`ไม่พบโฟลเดอร์ saves\\ หรือ storage\\ ใน ${rawResolved}`);
+    }
+    copySaveContainer(rawResolved, path.join(targetLarp, 'data'));
+    return {
+      copiedItems: ['data\\ (Saves + Storage)'],
+      larpInfo: inspectLarpRuntime(targetLarp)
+    };
   }
 
   const hasLarpMarkers = isFileSafe(path.join(sourceLarp, 'bin', 'larp.exe')) ||

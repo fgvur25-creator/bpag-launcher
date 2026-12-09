@@ -206,9 +206,12 @@ function buildLarpLaunchSpec(config, options = {}) {
   }
 
   const binDir = larpDir ? path.join(larpDir, 'bin') : '';
+  const dataDir = typeof config?.larpDataDir === 'string' && config.larpDataDir.trim()
+    ? path.resolve(config.larpDataDir.trim())
+    : (larpDir ? path.join(larpDir, 'data') : '');
   const env = {
     LARP_CACHE_DIR: larpDir ? path.join(larpDir, 'cache') : '',
-    LARP_DATA_DIR: larpDir ? path.join(larpDir, 'data') : '',
+    LARP_DATA_DIR: dataDir,
     LARP_FRAME_RATE: String(config?.larpFrameRate || '60'),
     LARP_DLSS_PATH: binDir ? path.join(binDir, 'dlss') : '',
     LARP_FSR_PATH: binDir ? path.join(binDir, 'fsr') : '',

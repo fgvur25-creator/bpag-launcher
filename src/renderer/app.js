@@ -558,7 +558,7 @@ function renderLarpInstallerTab() {
     {
       label: 'data\\ (Saves)',
       ok: Boolean(info?.hasData),
-      detail: info?.hasData ? `${info.dataEntries} ไฟล์` : 'รอรัน'
+      detail: info?.dataEntries > 0 ? `มีเซฟ ${info.dataEntries} ไฟล์` : 'พร้อมบันทึก'
     },
     {
       label: 'options.ini',
@@ -1315,8 +1315,8 @@ function bindEvents() {
     if (dir) window.launcherAPI.files.openFolder(`${dir}\\cache`);
   });
   el('btnInstallerOpenData').addEventListener('click', () => {
-    const dir = state.larpInfo?.larpDir || state.config?.larpDir;
-    if (dir) window.launcherAPI.files.openFolder(`${dir}\\data`);
+    const target = state.larpInfo?.saveTitleDir || state.larpInfo?.saveDataDir || (state.config?.larpDir ? `${state.config.larpDir}\\data` : '');
+    if (target) window.launcherAPI.files.openFolder(target);
   });
   el('btnInstallerRevealDefender').addEventListener('click', async () => {
     const p = state.larpInfo?.defenderScriptPath;
@@ -1442,11 +1442,15 @@ function bindEvents() {
 
   window.launcherAPI.game.onStatusChange((status) => {
     state.gameRunning = Boolean(status.running);
+    if (status.larpInfo) {
+      state.larpInfo = status.larpInfo;
+    }
     if (status.config) {
       state.config = status.config;
       renderAll();
     } else {
-      renderPrimaryPlayButton();
+      if (status.larpInfo) renderAll();
+      else renderPrimaryPlayButton();
     }
   });
 

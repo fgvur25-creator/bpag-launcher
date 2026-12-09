@@ -35,8 +35,11 @@ const {
 } = require('./larpReleaseService');
 const { createOrUpdateWindowsShortcuts } = require('./shortcutManager');
 const { createDiscordRpcClient } = require('./discordRpc');
+const { preparePersistentSaves, syncSavesAfterExit } = require('./saveManager');
 
 let discordRpcClient = null;
+let persistentSaveDir = '';
+let saveBackupDir = '';
 
 let mainWindow = null;
 let configFilePath = '';
@@ -84,13 +87,22 @@ function isProtectedSystemDir(dirPath) {
   return resolved === winDir || resolved.startsWith(`${winDir}\\`);
 }
 
+function getLaunchConfigWithSaves(cfg = currentConfig, activeDataDirOverride = '') {
+  const effectiveDataDir = activeDataDirOverride || persistentSaveDir || (cfg?.larpDir ? path.join(cfg.larpDir, 'data') : '');
+  return {
+    ...cfg,
+    larpDataDir: effectiveDataDir
+  };
+}
+
 function buildConfigResponse() {
+  const larpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, persistentSaveDir);
   return {
     config: currentConfig,
     exeInfo: inspectExecutable(currentConfig.executablePath),
-    larpInfo: inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath),
+    larpInfo,
     coverUrl: resolveCoverUrl(defaultCoverPath),
-    launchPreview: buildLaunchSpec(currentConfig, { skipFsCheck: true }).preview
+    launchPreview: buildLaunchSpec(getLaunchConfigWithSaves(currentConfig), { skipFsCheck: true }).preview
   };
 }
 
@@ -99,7 +111,26 @@ function launchConfiguredGame() {
     return { ok: false, error: 'เกมกำลังทำงานอยู่แล้ว' };
   }
 
-  const spec = buildLaunchSpec(currentConfig);
+  let activeDataDir = persistentSaveDir;
+  if ((currentConfig?.enginePreset || 'larp') === 'larp' && currentConfig?.larpDir) {
+    const savePrep = preparePersistentSaves({
+      vaultDataDir: persistentSaveDir,
+      larpDir: currentConfig.larpDir,
+      backupDir: saveBackupDir
+    });
+    activeDataDir = savePrep.activeDataDir;
+    if (!savePrep.writable) {
+      appendLog('warn', `คำเตือน: โฟลเดอร์เซฟอาจไม่มีสิทธิ์เขียน (${activeDataDir})`);
+    }
+    if (savePrep.importedFrom) {
+      appendLog('info', `ย้ายเซฟอัตโนมัติจาก ${savePrep.importedFrom} -> ${savePrep.titleDir}`);
+    }
+    if (savePrep.backedUp) {
+      appendLog('info', `สำรองเซฟก่อนเข้าเกมแล้ว (${savePrep.savesFileCount} ไฟล์)`);
+    }
+  }
+
+  const spec = buildLaunchSpec(getLaunchConfigWithSaves(currentConfig, activeDataDir));
   if (!spec.valid) {
     const msg = spec.errors.join(', ');
     appendLog('error', `เปิดเกมไม่สำเร็จ: ${msg}`);
@@ -108,6 +139,9 @@ function launchConfiguredGame() {
 
   appendLog('info', `กำลังเปิดเกม: ${spec.preview}`);
   appendLog('info', `Working Directory: ${spec.cwd}`);
+  if (spec.env?.LARP_DATA_DIR) {
+    appendLog('info', `ตำแหน่งเก็บเซฟเกม (LARP_DATA_DIR): ${spec.env.LARP_DATA_DIR}`);
+  }
 
   const childEnv = { ...process.env };
   for (const prefix of spec.stripEnvPrefixes || []) {
@@ -201,18 +235,35 @@ function launchConfiguredGame() {
       activeGameProcess = null;
       gameStartedAt = null;
 
+      if (spec.mode === 'larp') {
+        const playLogPath = path.join(currentConfig.larpDir || '', 'logs', 'play.log');
+        const syncRes = syncSavesAfterExit({
+          activeDataDir: activeDataDir || persistentSaveDir,
+          larpDir: currentConfig.larpDir,
+          backupDir: saveBackupDir,
+          playLogPath
+        });
+        if (syncRes.saveErrors?.length > 0) {
+          appendLog('warn', `ตรวจพบปัญหาการบันทึกเซฟใน play.log: ${syncRes.saveErrors[0]}`);
+        } else {
+          appendLog('info', `ซิงก์และสำรองเซฟหลังปิดเกมแล้ว (${syncRes.savesFileCount} ไฟล์ใน saves\\)`);
+        }
+      }
+
       currentConfig = saveConfig(configFilePath, {
         ...currentConfig,
         totalPlaySeconds: (currentConfig.totalPlaySeconds || 0) + elapsedSec,
         lastPlayedAt: new Date().toISOString()
       }, defaultInstallDir, defaultLarpDir);
 
+      const nextLarpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, persistentSaveDir);
       appendLog('info', `เกมปิดตัวลงแล้ว (exit code: ${code ?? 'null'}, signal: ${signal ?? 'none'}, เล่นไป ${elapsedSec} วินาที)`);
       sendToRenderer('game:status', {
         running: false,
         startedAt: null,
         exitCode: code,
-        config: currentConfig
+        config: currentConfig,
+        larpInfo: nextLarpInfo
       });
 
       if (currentConfig.onLaunchAction === 'minimize' && mainWindow && !mainWindow.isDestroyed()) {
@@ -555,7 +606,7 @@ function registerIpcHandlers() {
   ipcMain.handle('larp:inspect', (_event, candidate) => {
     const larpDir = candidate?.larpDir ?? currentConfig.larpDir;
     const exePath = candidate?.executablePath ?? currentConfig.executablePath;
-    return inspectLarpRuntime(larpDir, exePath);
+    return inspectLarpRuntime(larpDir, exePath, persistentSaveDir);
   });
 
   ipcMain.handle('larp:nvProfile', async () => {
@@ -799,7 +850,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('larp:importOldFolder', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'เลือกโฟลเดอร์ Larp เก่า (เพื่อนำเข้าเซฟ data\\ และ Shader cache\\)',
+      title: 'เลือกโฟลเดอร์ Larp เก่า หรือโฟลเดอร์เซฟ (data / 7952987A)',
       defaultPath: app.getPath('downloads'),
       properties: ['openDirectory']
     });
@@ -809,10 +860,17 @@ function registerIpcHandlers() {
 
     const oldDir = result.filePaths[0];
     const targetDir = currentConfig.larpDir || defaultLarpDir;
-    appendLog('info', `กำลังนำเข้าข้อมูล Larp จาก ${oldDir} ไปยัง ${targetDir}...`);
+    appendLog('info', `กำลังนำเข้าข้อมูล Larp/เซฟ จาก ${oldDir} ไปยัง ${targetDir}...`);
 
     try {
       const imported = importFromOldLarpFolder(oldDir, targetDir);
+      if (persistentSaveDir) {
+        preparePersistentSaves({
+          vaultDataDir: persistentSaveDir,
+          larpDir: targetDir,
+          backupDir: saveBackupDir
+        });
+      }
       const nextPatch = { larpDir: targetDir };
       const txtGameDir = readLarpGameDirTxt(targetDir);
       if (txtGameDir) {
@@ -1059,6 +1117,8 @@ app.whenReady().then(() => {
     ? path.join(process.resourcesPath, 'Larp')
     : path.join(projectRoot, 'runtime', 'Larp');
 
+  persistentSaveDir = path.join(app.getPath('userData'), 'game-saves');
+  saveBackupDir = path.join(app.getPath('userData'), 'game-saves-backup');
   configFilePath = path.join(app.getPath('userData'), 'launcher-config.json');
   let rawHadLarpDir = false;
 
@@ -1156,6 +1216,14 @@ app.whenReady().then(() => {
 
   if (needsSave) {
     currentConfig = saveConfig(configFilePath, updated, defaultInstallDir, defaultLarpDir);
+  }
+
+  if (currentConfig?.enginePreset === 'larp' && currentConfig?.larpDir) {
+    preparePersistentSaves({
+      vaultDataDir: persistentSaveDir,
+      larpDir: currentConfig.larpDir,
+      backupDir: saveBackupDir
+    });
   }
 
   registerIpcHandlers();
