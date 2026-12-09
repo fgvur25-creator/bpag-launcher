@@ -36,6 +36,7 @@ const {
 const { createOrUpdateWindowsShortcuts } = require('./shortcutManager');
 const { createDiscordRpcClient } = require('./discordRpc');
 const { preparePersistentSaves, syncSavesAfterExit } = require('./saveManager');
+const { version: APP_VERSION } = require('../../package.json');
 
 let discordRpcClient = null;
 let persistentSaveDir = '';
@@ -98,6 +99,7 @@ function getLaunchConfigWithSaves(cfg = currentConfig, activeDataDirOverride = '
 function buildConfigResponse() {
   const larpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, persistentSaveDir);
   return {
+    appVersion: APP_VERSION || app.getVersion(),
     config: currentConfig,
     exeInfo: inspectExecutable(currentConfig.executablePath),
     larpInfo,

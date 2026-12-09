@@ -1,4 +1,5 @@
 const state = {
+  appVersion: '1.1.0',
   config: null,
   exeInfo: null,
   larpInfo: null,
@@ -594,8 +595,10 @@ function renderAll() {
   if (!cfg) return;
 
   const larpVer = state.larpInfo?.shortVersion || 'Built-in';
+  const rawAppVer = String(state.appVersion || '1.1.0').trim();
+  const launcherVer = rawAppVer.startsWith('v') ? rawAppVer : `v${rawAppVer}`;
   el('titlebarGameName').textContent = cfg.gameName || 'BPAG Launcher';
-  el('titlebarVersionPill').textContent = cfg.enginePreset === 'larp' ? larpVer : 'Direct .exe';
+  el('titlebarVersionPill').textContent = launcherVer;
   el('heroGameTitle').textContent = cfg.gameName || 'BPAG Launcher';
   el('heroGameSubtitle').textContent = cfg.gameSubtitle || `LarpCity ${larpVer} • Built-in Runtime`;
 
@@ -1473,6 +1476,7 @@ async function init() {
     window.launcherAPI.larp.getGpuInfo()
   ]);
 
+  state.appVersion = cfgRes.appVersion || state.appVersion;
   state.config = cfgRes.config;
   state.exeInfo = cfgRes.exeInfo;
   state.larpInfo = cfgRes.larpInfo;

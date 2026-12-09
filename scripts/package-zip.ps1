@@ -56,6 +56,10 @@ if (Test-Path -LiteralPath $defaultAsar) {
   Remove-Item -LiteralPath $defaultAsar -Force
 }
 
+$pkg = Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json
+$pkgVersion = if ($pkg.version) { [string]$pkg.version } else { '1.1.0' }
+$winVersion = if ($pkgVersion -match '^\d+\.\d+\.\d+$') { "$pkgVersion.0" } else { '1.1.0.0' }
+
 # 4. Patch executable icon and metadata
 Write-Host 'Patching BPAG Launcher.exe icon and metadata...'
 & $rceditExe $stagedExe `
@@ -65,8 +69,8 @@ Write-Host 'Patching BPAG Launcher.exe icon and metadata...'
   --set-version-string 'InternalName' 'BPAG Launcher' `
   --set-version-string 'OriginalFilename' 'BPAG Launcher.exe' `
   --set-version-string 'CompanyName' 'BPAG' `
-  --set-file-version '1.0.0.0' `
-  --set-product-version '1.0.0.0'
+  --set-file-version $winVersion `
+  --set-product-version $winVersion
 
 if ($LASTEXITCODE -ne 0) {
   throw "rcedit failed with exit code $LASTEXITCODE"

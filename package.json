@@ -1,7 +1,7 @@
 {
   "name": "bpag-launcher",
   "productName": "BPAG Launcher",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BPAG Launcher - Built-in LarpCity Game Launcher for Windows",
   "main": "src/main/main.js",
   "scripts": {
