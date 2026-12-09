@@ -23,6 +23,7 @@ test('configStore persists and clamps resolution, RAM, and fixed cover URL', () 
     const initial = loadConfig(cfgPath, tempDir, path.join(tempDir, 'Larp'));
     assert.equal(initial.installDir, tempDir);
     assert.equal(initial.enginePreset, 'larp');
+    assert.equal(initial.larpConsole, 'series-s');
     assert.ok(resolveCoverUrl(defaultCover).startsWith('file:///'));
     assert.equal(resolveCoverUrl(path.join(tempDir, 'missing.jpg')), '');
 

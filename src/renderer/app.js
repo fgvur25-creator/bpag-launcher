@@ -519,12 +519,12 @@ function renderLarpInstallerTab() {
   if (state.exeInfo?.valid) {
     el('installerGameStatus').textContent = `พร้อมเข้าเล่น • เชื่อมต่อแล้ว: ${cfg.executablePath}`;
   } else {
-    el('installerGameStatus').textContent = 'ยังไม่ได้เชื่อมตัวเกม — กด "ค้นหาอัตโนมัติ" หรือ "เลือกโฟลเดอร์เกม..."';
+    el('installerGameStatus').textContent = 'ยังไม่ได้เชื่อมตัวเกม — กด "เลือกโฟลเดอร์เกม..." หรือกด PLAY เพื่อค้นหาอัตโนมัติ';
   }
 
   const tileLarp = el('tileLarpSummary');
   if (tileLarp) {
-    const con = cfg.larpConsole === 'series-s' ? 'Series S' : 'Series X';
+    const con = cfg.larpConsole === 'series-x' ? 'Series X' : 'Series S';
     tileLarp.textContent = `${con} • ${cfg.larpFrameRate || '60'} FPS • ${cfg.larpStreamBudget || 'default'}`;
   }
   const tileCtrl = el('tileControlsSummary');
@@ -610,7 +610,7 @@ function renderAll() {
     : `${cfg.ramMb} MB`;
   el('sidebarStatLabel2').textContent = cfg.enginePreset === 'larp' ? 'Console' : 'ความละเอียด';
   el('sidebarResolution').textContent = cfg.enginePreset === 'larp'
-    ? (cfg.larpConsole === 'series-s' ? 'Series S' : 'Series X')
+    ? (cfg.larpConsole === 'series-x' ? 'Series X' : 'Series S')
     : `${cfg.resolution.width}x${cfg.resolution.height}`;
 
   setExeStatusPill(el('homeExeStatusPill'), state.exeInfo);
@@ -626,7 +626,7 @@ function renderAll() {
       : 'กรุณากดปุ่ม "เลือกไฟล์ .exe" เพื่อกำหนดไฟล์เกมของคุณ');
 
   if (cfg.enginePreset === 'larp') {
-    const consoleLabel = cfg.larpConsole === 'series-s' ? 'Xbox Series S' : 'Xbox Series X';
+    const consoleLabel = cfg.larpConsole === 'series-x' ? 'Xbox Series X' : 'Xbox Series S';
     const introLabel = cfg.larpSkipIntro !== false ? 'ข้าม Intro' : 'เล่น Intro';
     el('homeLaunchSummary').textContent =
       `${consoleLabel} • ${cfg.larpFrameRate || '60'} FPS • Stream: ${cfg.larpStreamBudget || 'default'} • ${introLabel}`;
@@ -697,7 +697,7 @@ function populateSettingsForm(cfg, exeInfo) {
   el('inputExePath').value = cfg.executablePath || '';
   el('inputInstallDir').value = cfg.installDir || '';
   el('inputLarpDir').value = cfg.larpDir || '';
-  el('selectLarpConsole').value = cfg.larpConsole || 'series-x';
+  el('selectLarpConsole').value = cfg.larpConsole || 'series-s';
   el('selectLarpFrameRate').value = String(cfg.larpFrameRate || '60');
   el('inputLarpStreamBudget').value = cfg.larpStreamBudget || 'default';
   el('inputLarpCardBudget').value = cfg.larpCardBudget || '';
@@ -1332,7 +1332,6 @@ function bindEvents() {
   });
   el('btnInstallerImportZip').addEventListener('click', handleImportLarpZip);
   el('btnInstallerImportOld').addEventListener('click', handleImportOldFolder);
-  el('btnInstallerAutoFindGame').addEventListener('click', handleAutoFindGame);
   el('btnInstallerPickGame').addEventListener('click', () => handleBrowseGameFolder(true));
   el('btnInstallerNvProfile').addEventListener('click', handleRunNvProfile);
   el('btnInstallerOpenControls').addEventListener('click', handleOpenControls);
@@ -1360,7 +1359,6 @@ function bindEvents() {
 
   // Settings events
   el('btnSettingsBrowseExe').addEventListener('click', () => handleBrowseExe(false));
-  el('btnSettingsBrowseGameFolder').addEventListener('click', () => handleBrowseGameFolder(false));
   el('btnSettingsBrowseLarpDir').addEventListener('click', handleBrowseLarpDir);
   el('btnSettingsBrowseLarpExe').addEventListener('click', handleBrowseLarpExe);
   el('btnSettingsImportLarpZip').addEventListener('click', handleImportLarpZip);

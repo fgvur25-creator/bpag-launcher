@@ -253,10 +253,9 @@
               <div class="setup-step-box">
                 <div>
                   <div class="setup-step-title">โฟลเดอร์ตัวเกมของคุณ</div>
-                  <div class="setup-step-desc" id="installerGameStatus">ยังไม่ได้เชื่อมตัวเกม — กดค้นหาอัตโนมัติหรือเลือกโฟลเดอร์เกม</div>
+                  <div class="setup-step-desc" id="installerGameStatus">ยังไม่ได้เชื่อมตัวเกม — กด "เลือกโฟลเดอร์เกม..." หรือกด PLAY เพื่อค้นหาอัตโนมัติ</div>
                 </div>
                 <div class="btn-row">
-                  <button class="btn btn-ghost" id="btnInstallerAutoFindGame" title="ค้นหาตัวเกมในเครื่องอัตโนมัติ">ค้นหาอัตโนมัติ</button>
                   <button class="btn btn-secondary" id="btnInstallerPickGame">เลือกโฟลเดอร์เกม...</button>
                 </div>
               </div>
@@ -268,7 +267,7 @@
                   </div>
                   <div class="action-tile-body">
                     <div class="action-tile-title">ตั้งค่า Larp &amp; ตัวเกม</div>
-                    <div class="action-tile-sub" id="tileLarpSummary">Series X • 60 FPS</div>
+                    <div class="action-tile-sub" id="tileLarpSummary">Series S • 60 FPS</div>
                   </div>
                 </button>
 
@@ -340,7 +339,6 @@
                   <label for="inputExePath">ตำแหน่งไฟล์เกม (.exe หรือ game_scarlett_master.exe)</label>
                   <div class="input-with-buttons">
                     <input type="text" id="inputExePath" placeholder="เช่น D:\Games\MyGame\game_scarlett_master.exe" />
-                    <button class="btn btn-secondary" type="button" id="btnSettingsBrowseGameFolder">เลือกโฟลเดอร์เกม...</button>
                     <button class="btn btn-secondary" type="button" id="btnSettingsBrowseExe">เลือกไฟล์ .exe...</button>
                     <button class="btn btn-ghost" type="button" id="btnSettingsRevealExe">เปิดตำแหน่ง</button>
                   </div>
@@ -391,8 +389,8 @@
                 <div class="form-field">
                   <label for="selectLarpConsole">รุ่น Console จำลอง (--console)</label>
                   <select id="selectLarpConsole">
-                    <option value="series-x">Xbox Series X (ค่าเริ่มต้น • รายละเอียดเต็ม)</option>
-                    <option value="series-s">Xbox Series S (แนะนำสำหรับ VRAM 6–12 GB)</option>
+                    <option value="series-s">Xbox Series S (ค่าเริ่มต้น • แนะนำสำหรับ VRAM 6–12 GB)</option>
+                    <option value="series-x">Xbox Series X (รายละเอียดเต็ม)</option>
                   </select>
                 </div>
 

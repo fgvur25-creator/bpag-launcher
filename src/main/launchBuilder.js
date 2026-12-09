@@ -186,7 +186,7 @@ function buildLarpLaunchSpec(config, options = {}) {
   if (config?.larpLang && config.larpLang !== 'auto') {
     args.push('--lang', String(config.larpLang));
   }
-  if (config?.larpConsole === 'series-s') {
+  if (config?.larpConsole !== 'series-x') {
     args.push('--console', 'series-s');
   }
   if (config?.larpStreamBudget && config.larpStreamBudget !== 'default') {

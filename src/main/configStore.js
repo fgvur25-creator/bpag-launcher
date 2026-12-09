@@ -6,7 +6,7 @@ const { pathToFileURL } = require('url');
 const DISPLAY_MODES = ['fullscreen', 'borderless', 'windowed'];
 const ENGINE_PRESETS = ['larp', 'generic', 'unity', 'unreal', 'godot', 'java', 'custom-only'];
 const ON_LAUNCH_ACTIONS = ['keep', 'minimize', 'close'];
-const LARP_CONSOLES = ['series-x', 'series-s'];
+const LARP_CONSOLES = ['series-s', 'series-x'];
 const LARP_FRAME_RATES = ['30', '40', '60'];
 const LARP_LANGS = ['auto', 'en', 'de', 'fr', 'es', 'pl', 'pt-BR', 'ru', 'tr', 'zh-CN', 'zh-TW'];
 
@@ -43,7 +43,7 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
     passRamArgs: true,
     launchArgs: '',
     larpDir: defaultLarpDir,
-    larpConsole: 'series-x',
+    larpConsole: 'series-s',
     larpFrameRate: '60',
     larpStreamBudget: 'default',
     larpCardBudget: '',
