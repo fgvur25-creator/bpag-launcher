@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const {
   TITLE_ID,
+  GAME_SAVE_DIR_NAME,
   inspectTitleSaveDir,
   preparePersistentSaves,
   syncSavesAfterExit
@@ -117,6 +118,78 @@ test('importFromOldLarpFolder accepts a direct 7952987A save folder', () => {
     const info = inspectTitleSaveDir(path.join(targetLarp, 'data'));
     assert.equal(info.savesFileCount, 1);
     assert.equal(info.storageFileCount, 1);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('preparePersistentSaves uses <gameDir>\\BPAG-Saves\\7952987A alongside %APPDATA% vault without touching game data\\', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpag-game-saves-'));
+  const gameDir = path.join(tempDir, 'GTA6.Xbox');
+  const gameExe = path.join(gameDir, 'game_scarlett_master.exe');
+  const gameInternalData = path.join(gameDir, 'data');
+  const vaultDataDir = path.join(tempDir, 'AppData', 'BPAG Launcher', 'game-saves');
+  const backupDir = path.join(tempDir, 'AppData', 'BPAG Launcher', 'game-saves-backup');
+  const larpDir = path.join(tempDir, 'Launcher', 'resources', 'Larp');
+
+  fs.mkdirSync(gameInternalData, { recursive: true });
+  fs.writeFileSync(gameExe, 'MZ');
+  fs.writeFileSync(path.join(gameInternalData, 'game_asset.bin'), 'GAME_ASSET_DO_NOT_TOUCH');
+  fs.mkdirSync(path.join(larpDir, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(larpDir, 'bin', 'larp.exe'), 'MZ');
+
+  // Pre-existing save in AppData vault should automatically restore into <gameDir>\BPAG-Saves\7952987A
+  const vaultTitle = path.join(vaultDataDir, TITLE_ID);
+  fs.mkdirSync(path.join(vaultTitle, 'saves', '0009000000000001'), { recursive: true });
+  fs.mkdirSync(path.join(vaultTitle, 'storage'), { recursive: true });
+  fs.writeFileSync(path.join(vaultTitle, 'saves', '0009000000000001', 'slot0.sav'), 'VAULT_SAVE');
+  fs.writeFileSync(path.join(vaultTitle, 'storage', 'header.bin'), 'VAULT_STOR');
+
+  try {
+    const prep = preparePersistentSaves({
+      vaultDataDir,
+      executablePath: gameExe,
+      larpDir,
+      backupDir
+    });
+
+    const expectedGameSaveRoot = path.join(gameDir, GAME_SAVE_DIR_NAME);
+    assert.equal(prep.activeDataDir, expectedGameSaveRoot);
+    assert.equal(
+      fs.readFileSync(path.join(expectedGameSaveRoot, TITLE_ID, 'saves', '0009000000000001', 'slot0.sav'), 'utf8'),
+      'VAULT_SAVE'
+    );
+    // Original game data\ folder stays untouched
+    assert.equal(fs.existsSync(path.join(gameInternalData, TITLE_ID)), false);
+    assert.equal(fs.readFileSync(path.join(gameInternalData, 'game_asset.bin'), 'utf8'), 'GAME_ASSET_DO_NOT_TOUCH');
+
+    // Game writes a new save inside <gameDir>\BPAG-Saves\7952987A -> syncs back to AppData vault + backup on exit
+    fs.writeFileSync(path.join(expectedGameSaveRoot, TITLE_ID, 'saves', '0009000000000001', 'new.sav'), 'GAME_NEW');
+    const exitSync = syncSavesAfterExit({
+      activeDataDir: prep.activeDataDir,
+      vaultDataDir,
+      executablePath: gameExe,
+      larpDir,
+      backupDir
+    });
+
+    assert.equal(exitSync.savesFileCount, 2);
+    assert.equal(
+      fs.readFileSync(path.join(vaultDataDir, TITLE_ID, 'saves', '0009000000000001', 'new.sav'), 'utf8'),
+      'GAME_NEW'
+    );
+    assert.equal(
+      fs.readFileSync(path.join(backupDir, 'latest', TITLE_ID, 'saves', '0009000000000001', 'new.sav'), 'utf8'),
+      'GAME_NEW'
+    );
+
+    const spec = buildLaunchSpec({
+      enginePreset: 'larp',
+      larpDir,
+      larpDataDir: prep.activeDataDir,
+      executablePath: gameExe
+    });
+    assert.equal(spec.env.LARP_DATA_DIR, expectedGameSaveRoot);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

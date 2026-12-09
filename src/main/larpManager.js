@@ -395,10 +395,12 @@ function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
     throw new Error('โฟลเดอร์ต้นทางและปลายทางต้องไม่ใช่โฟลเดอร์เดียวกัน');
   }
 
-  // Allow user to select a save container folder (data\ or 7952987A) directly
+  // Allow user to select a save container folder (data\, BPAG-Saves\, or 7952987A) directly
   const directSaveCheck = inspectTitleSaveDir(rawResolved);
+  const baseLower = path.basename(rawResolved).toLowerCase();
   const isDirectSaveDir =
-    path.basename(rawResolved).toLowerCase() === 'data' ||
+    baseLower === 'data' ||
+    baseLower === 'bpag-saves' ||
     path.basename(rawResolved).toUpperCase() === TITLE_ID ||
     directSaveCheck.hasSavesDir ||
     directSaveCheck.hasStorageDir;

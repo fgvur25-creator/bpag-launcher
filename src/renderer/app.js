@@ -557,7 +557,7 @@ function renderLarpInstallerTab() {
       detail: info?.hasCache ? `${info.cacheEntries} ไฟล์` : 'รอรัน'
     },
     {
-      label: 'data\\ (Saves)',
+      label: info?.hasGameExe ? 'BPAG-Saves\\ (Saves)' : 'data\\ (Saves)',
       ok: Boolean(info?.hasData),
       detail: info?.dataEntries > 0 ? `มีเซฟ ${info.dataEntries} ไฟล์` : 'พร้อมบันทึก'
     },

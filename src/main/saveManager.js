@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const TITLE_ID = '7952987A';
+const GAME_SAVE_DIR_NAME = 'BPAG-Saves';
 const SAVE_SUBDIRS = ['saves', 'storage', 'temp'];
 
 function isDirSafe(dirPath) {
@@ -157,6 +158,22 @@ function ensureSaveLayout(dataRoot) {
   return titleDir;
 }
 
+function resolveGameDir(executablePath = '') {
+  if (!executablePath) return '';
+  const resolvedExe = path.resolve(String(executablePath));
+  if (path.basename(resolvedExe).toLowerCase() === 'larp.exe') return '';
+  const parentDir = path.dirname(resolvedExe);
+  return isDirSafe(parentDir) ? parentDir : '';
+}
+
+function resolveGameSaveDataDir({ gameDir = '', executablePath = '' } = {}) {
+  const effectiveGameDir = gameDir && isDirSafe(gameDir)
+    ? path.resolve(String(gameDir))
+    : resolveGameDir(executablePath);
+  if (!effectiveGameDir) return '';
+  return path.join(effectiveGameDir, GAME_SAVE_DIR_NAME);
+}
+
 function findLegacySaveSources({ larpDir = '', localAppData = process.env.LOCALAPPDATA || '' } = {}) {
   const candidates = [];
   if (larpDir) {
@@ -173,36 +190,114 @@ function findLegacySaveSources({ larpDir = '', localAppData = process.env.LOCALA
   return [...new Set(candidates.map((p) => path.resolve(p)))];
 }
 
+function pickNewestSaveSource(rootDirs = []) {
+  const inspected = [];
+  const seen = new Set();
+
+  for (const dir of rootDirs) {
+    if (!dir) continue;
+    const resolved = path.resolve(dir);
+    const key = resolved.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const info = inspectTitleSaveDir(resolved);
+    if (info.hasSaves) {
+      inspected.push({ rootDir: resolved, info });
+    }
+  }
+
+  if (inspected.length === 0) return null;
+
+  const validPool = inspected.filter((item) => item.info.validSaveContainer);
+  const pool = validPool.length > 0 ? validPool : inspected;
+
+  pool.sort((a, b) => b.info.latestMtimeMs - a.info.latestMtimeMs);
+  return pool[0];
+}
+
+function mirrorSaveContainer(sourceDataDir, destRoots = []) {
+  if (!sourceDataDir) return [];
+  const sourceResolved = path.resolve(sourceDataDir);
+  const sourceKey = sourceResolved.toLowerCase();
+  const seen = new Set([sourceKey]);
+  const synced = [];
+
+  for (const rawDest of destRoots) {
+    if (!rawDest) continue;
+    const destResolved = path.resolve(rawDest);
+    const destKey = destResolved.toLowerCase();
+    if (seen.has(destKey)) continue;
+    seen.add(destKey);
+
+    try {
+      copySaveContainer(sourceResolved, destResolved);
+      synced.push(destResolved);
+    } catch {
+      // Non-fatal if a secondary mirror target is unavailable or read-only
+    }
+  }
+
+  return synced;
+}
+
 function preparePersistentSaves({
   vaultDataDir,
+  gameDir = '',
+  executablePath = '',
   larpDir = '',
   backupDir = '',
   localAppData = process.env.LOCALAPPDATA || ''
 }) {
+  const vaultRoot = vaultDataDir ? path.resolve(vaultDataDir) : '';
+  const gameSaveDataDir = resolveGameSaveDataDir({ gameDir, executablePath });
   const larpDataDir = larpDir ? path.join(path.resolve(larpDir), 'data') : '';
-  let activeDataDir = vaultDataDir ? path.resolve(vaultDataDir) : larpDataDir;
-  let writable = testDirWritable(path.join(activeDataDir, TITLE_ID));
 
-  if (!writable && larpDataDir && larpDataDir.toLowerCase() !== activeDataDir.toLowerCase()) {
-    const fallbackWritable = testDirWritable(path.join(larpDataDir, TITLE_ID));
-    if (fallbackWritable) {
-      activeDataDir = larpDataDir;
-      writable = true;
-    }
+  const gameWritable = gameSaveDataDir ? testDirWritable(path.join(gameSaveDataDir, TITLE_ID)) : false;
+  const vaultWritable = vaultRoot ? testDirWritable(path.join(vaultRoot, TITLE_ID)) : false;
+
+  let activeDataDir = '';
+  let writable = false;
+
+  if (gameSaveDataDir && gameWritable) {
+    activeDataDir = gameSaveDataDir;
+    writable = true;
+  } else if (vaultRoot && vaultWritable) {
+    activeDataDir = vaultRoot;
+    writable = true;
+  } else if (larpDataDir) {
+    activeDataDir = larpDataDir;
+    writable = testDirWritable(path.join(larpDataDir, TITLE_ID));
+  } else {
+    activeDataDir = vaultRoot || gameSaveDataDir;
+    writable = activeDataDir ? testDirWritable(path.join(activeDataDir, TITLE_ID)) : false;
   }
 
-  ensureSaveLayout(activeDataDir);
+  if (activeDataDir) ensureSaveLayout(activeDataDir);
+  if (vaultRoot && vaultWritable) ensureSaveLayout(vaultRoot);
   if (larpDataDir) {
-    ensureSaveLayout(larpDataDir);
+    try {
+      ensureSaveLayout(larpDataDir);
+    } catch {
+      // Non-fatal if larpDir\data is not writable
+    }
   }
 
   let currentInfo = inspectTitleSaveDir(activeDataDir);
   let importedFrom = '';
 
-  if (!currentInfo.hasSaves) {
+  const newestExisting = pickNewestSaveSource([activeDataDir, gameSaveDataDir, vaultRoot, larpDataDir]);
+  if (newestExisting) {
+    if (newestExisting.rootDir.toLowerCase() !== path.resolve(activeDataDir).toLowerCase()) {
+      currentInfo = copySaveContainer(newestExisting.rootDir, activeDataDir);
+      importedFrom = newestExisting.info.titleDir;
+    } else {
+      currentInfo = newestExisting.info;
+    }
+  } else {
     const sources = findLegacySaveSources({ larpDir, localAppData });
     for (const srcRoot of sources) {
-      if (srcRoot.toLowerCase() === activeDataDir.toLowerCase()) continue;
+      if (srcRoot.toLowerCase() === path.resolve(activeDataDir).toLowerCase()) continue;
       const srcInfo = inspectTitleSaveDir(srcRoot);
       if (srcInfo.validSaveContainer) {
         currentInfo = copySaveContainer(srcRoot, activeDataDir);
@@ -210,35 +305,24 @@ function preparePersistentSaves({
         break;
       }
     }
-  } else if (larpDataDir && larpDataDir.toLowerCase() !== activeDataDir.toLowerCase()) {
-    const larpInfo = inspectTitleSaveDir(larpDataDir);
-    if (larpInfo.validSaveContainer && larpInfo.latestMtimeMs > currentInfo.latestMtimeMs + 2000) {
-      currentInfo = copySaveContainer(larpDataDir, activeDataDir);
-      importedFrom = larpInfo.titleDir;
-    }
   }
 
+  const backupLatestDir = backupDir ? path.join(path.resolve(backupDir), 'latest') : '';
   let backedUp = false;
-  if (backupDir && currentInfo.hasSaves) {
-    try {
-      copySaveContainer(activeDataDir, path.join(path.resolve(backupDir), 'latest'));
-      backedUp = true;
-    } catch {
-      backedUp = false;
-    }
-  }
-
-  // Mirror active vault saves into <larpDir>\data so tools / "Open data\" always match
-  if (larpDataDir && larpDataDir.toLowerCase() !== activeDataDir.toLowerCase() && currentInfo.hasSaves) {
-    try {
-      copySaveContainer(activeDataDir, larpDataDir);
-    } catch {
-      // Non-fatal if larpDir\data cannot mirror
-    }
+  if (currentInfo.hasSaves) {
+    const synced = mirrorSaveContainer(activeDataDir, [
+      vaultWritable ? vaultRoot : '',
+      gameSaveDataDir && gameWritable ? gameSaveDataDir : '',
+      backupLatestDir,
+      larpDataDir
+    ]);
+    backedUp = synced.some((p) => p.toLowerCase() === backupLatestDir.toLowerCase() || p.toLowerCase() === vaultRoot.toLowerCase());
   }
 
   return {
     activeDataDir,
+    gameSaveDataDir,
+    vaultDataDir: vaultRoot,
     titleDir: currentInfo.titleDir,
     writable,
     importedFrom,
@@ -261,36 +345,40 @@ function detectSaveErrorsInLog(playLogPath) {
   }
 }
 
-function syncSavesAfterExit({ activeDataDir, larpDir = '', backupDir = '', playLogPath = '' }) {
+function syncSavesAfterExit({
+  activeDataDir,
+  vaultDataDir = '',
+  gameDir = '',
+  executablePath = '',
+  larpDir = '',
+  backupDir = '',
+  playLogPath = ''
+}) {
   const info = inspectTitleSaveDir(activeDataDir);
+  const vaultRoot = vaultDataDir ? path.resolve(vaultDataDir) : '';
+  const gameSaveDataDir = resolveGameSaveDataDir({ gameDir, executablePath });
   const larpDataDir = larpDir ? path.join(path.resolve(larpDir), 'data') : '';
+  const backupLatestDir = backupDir ? path.join(path.resolve(backupDir), 'latest') : '';
 
-  if (larpDataDir && larpDataDir.toLowerCase() !== path.resolve(activeDataDir).toLowerCase() && info.hasSaves) {
-    try {
-      copySaveContainer(activeDataDir, larpDataDir);
-    } catch {
-      // Ignore mirror write errors
-    }
-  }
-
-  if (backupDir && info.hasSaves) {
-    try {
-      copySaveContainer(activeDataDir, path.join(path.resolve(backupDir), 'latest'));
-    } catch {
-      // Ignore backup write errors
-    }
+  if (info.hasSaves) {
+    mirrorSaveContainer(activeDataDir, [vaultRoot, gameSaveDataDir, backupLatestDir, larpDataDir]);
   }
 
   return {
     ...info,
+    gameSaveDataDir,
+    vaultDataDir: vaultRoot,
     saveErrors: detectSaveErrorsInLog(playLogPath)
   };
 }
 
 module.exports = {
   TITLE_ID,
+  GAME_SAVE_DIR_NAME,
   countFilesRecursive,
   resolveTitleDir,
+  resolveGameDir,
+  resolveGameSaveDataDir,
   inspectTitleSaveDir,
   copySaveContainer,
   findLegacySaveSources,

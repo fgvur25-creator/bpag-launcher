@@ -35,7 +35,11 @@ const {
 } = require('./larpReleaseService');
 const { createOrUpdateWindowsShortcuts } = require('./shortcutManager');
 const { createDiscordRpcClient } = require('./discordRpc');
-const { preparePersistentSaves, syncSavesAfterExit } = require('./saveManager');
+const {
+  resolveGameSaveDataDir,
+  preparePersistentSaves,
+  syncSavesAfterExit
+} = require('./saveManager');
 const { version: APP_VERSION } = require('../../package.json');
 
 let discordRpcClient = null;
@@ -88,16 +92,37 @@ function isProtectedSystemDir(dirPath) {
   return resolved === winDir || resolved.startsWith(`${winDir}\\`);
 }
 
+function resolvePreferredSaveDataDir(cfg = currentConfig) {
+  const gameSaveDir = resolveGameSaveDataDir({ executablePath: cfg?.executablePath });
+  if (gameSaveDir) {
+    return gameSaveDir;
+  }
+  return persistentSaveDir || (cfg?.larpDir ? path.join(cfg.larpDir, 'data') : '');
+}
+
 function getLaunchConfigWithSaves(cfg = currentConfig, activeDataDirOverride = '') {
-  const effectiveDataDir = activeDataDirOverride || persistentSaveDir || (cfg?.larpDir ? path.join(cfg.larpDir, 'data') : '');
+  const effectiveDataDir = activeDataDirOverride || resolvePreferredSaveDataDir(cfg);
   return {
     ...cfg,
     larpDataDir: effectiveDataDir
   };
 }
 
+function syncConfiguredSaveLocations(cfg = currentConfig) {
+  if (!cfg || (cfg.enginePreset || 'larp') !== 'larp' || !cfg.larpDir) {
+    return null;
+  }
+  return preparePersistentSaves({
+    vaultDataDir: persistentSaveDir,
+    executablePath: cfg.executablePath,
+    larpDir: cfg.larpDir,
+    backupDir: saveBackupDir
+  });
+}
+
 function buildConfigResponse() {
-  const larpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, persistentSaveDir);
+  const activeSaveDir = resolvePreferredSaveDataDir(currentConfig);
+  const larpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, activeSaveDir);
   return {
     appVersion: APP_VERSION || app.getVersion(),
     config: currentConfig,
@@ -113,22 +138,20 @@ function launchConfiguredGame() {
     return { ok: false, error: 'เกมกำลังทำงานอยู่แล้ว' };
   }
 
-  let activeDataDir = persistentSaveDir;
+  let activeDataDir = resolvePreferredSaveDataDir(currentConfig);
   if ((currentConfig?.enginePreset || 'larp') === 'larp' && currentConfig?.larpDir) {
-    const savePrep = preparePersistentSaves({
-      vaultDataDir: persistentSaveDir,
-      larpDir: currentConfig.larpDir,
-      backupDir: saveBackupDir
-    });
-    activeDataDir = savePrep.activeDataDir;
-    if (!savePrep.writable) {
-      appendLog('warn', `คำเตือน: โฟลเดอร์เซฟอาจไม่มีสิทธิ์เขียน (${activeDataDir})`);
-    }
-    if (savePrep.importedFrom) {
-      appendLog('info', `ย้ายเซฟอัตโนมัติจาก ${savePrep.importedFrom} -> ${savePrep.titleDir}`);
-    }
-    if (savePrep.backedUp) {
-      appendLog('info', `สำรองเซฟก่อนเข้าเกมแล้ว (${savePrep.savesFileCount} ไฟล์)`);
+    const savePrep = syncConfiguredSaveLocations(currentConfig);
+    if (savePrep) {
+      activeDataDir = savePrep.activeDataDir;
+      if (!savePrep.writable) {
+        appendLog('warn', `คำเตือน: โฟลเดอร์เซฟอาจไม่มีสิทธิ์เขียน (${activeDataDir})`);
+      }
+      if (savePrep.importedFrom) {
+        appendLog('info', `ซิงก์/ย้ายเซฟอัตโนมัติจาก ${savePrep.importedFrom} -> ${savePrep.titleDir}`);
+      }
+      if (savePrep.backedUp) {
+        appendLog('info', `สำรองเซฟควบคู่ใน %APPDATA% แล้ว (${savePrep.savesFileCount} ไฟล์)`);
+      }
     }
   }
 
@@ -240,7 +263,9 @@ function launchConfiguredGame() {
       if (spec.mode === 'larp') {
         const playLogPath = path.join(currentConfig.larpDir || '', 'logs', 'play.log');
         const syncRes = syncSavesAfterExit({
-          activeDataDir: activeDataDir || persistentSaveDir,
+          activeDataDir: activeDataDir || resolvePreferredSaveDataDir(currentConfig),
+          vaultDataDir: persistentSaveDir,
+          executablePath: currentConfig.executablePath,
           larpDir: currentConfig.larpDir,
           backupDir: saveBackupDir,
           playLogPath
@@ -248,7 +273,7 @@ function launchConfiguredGame() {
         if (syncRes.saveErrors?.length > 0) {
           appendLog('warn', `ตรวจพบปัญหาการบันทึกเซฟใน play.log: ${syncRes.saveErrors[0]}`);
         } else {
-          appendLog('info', `ซิงก์และสำรองเซฟหลังปิดเกมแล้ว (${syncRes.savesFileCount} ไฟล์ใน saves\\)`);
+          appendLog('info', `ซิงก์และสำรองเซฟ (${syncRes.savesFileCount} ไฟล์ใน saves\\) ไปยัง BPAG-Saves และ %APPDATA% แล้ว`);
         }
       }
 
@@ -258,7 +283,11 @@ function launchConfiguredGame() {
         lastPlayedAt: new Date().toISOString()
       }, defaultInstallDir, defaultLarpDir);
 
-      const nextLarpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, persistentSaveDir);
+      const nextLarpInfo = inspectLarpRuntime(
+        currentConfig.larpDir,
+        currentConfig.executablePath,
+        resolvePreferredSaveDataDir(currentConfig)
+      );
       appendLog('info', `เกมปิดตัวลงแล้ว (exit code: ${code ?? 'null'}, signal: ${signal ?? 'none'}, เล่นไป ${elapsedSec} วินาที)`);
       sendToRenderer('game:status', {
         running: false,
@@ -324,6 +353,7 @@ function finalizeLarpInstall(targetDir, info, { vendorKey = '', tagName = '', pa
   }, defaultInstallDir, defaultLarpDir);
 
   syncLarpConfigFiles(targetDir, currentConfig);
+  syncConfiguredSaveLocations(currentConfig);
 
   let autoLaunchResult = null;
   if (autoLaunch && currentConfig.executablePath && fs.existsSync(currentConfig.executablePath)) {
@@ -418,6 +448,7 @@ function registerIpcHandlers() {
     currentConfig = saveConfig(configFilePath, merged, defaultInstallDir, defaultLarpDir);
     if (currentConfig.enginePreset === 'larp') {
       syncLarpConfigFiles(currentConfig.larpDir, currentConfig);
+      syncConfiguredSaveLocations(currentConfig);
     }
     discordRpcClient?.configure(currentConfig);
     appendLog('info', 'บันทึกการตั้งค่าเรียบร้อยแล้ว');
@@ -608,7 +639,11 @@ function registerIpcHandlers() {
   ipcMain.handle('larp:inspect', (_event, candidate) => {
     const larpDir = candidate?.larpDir ?? currentConfig.larpDir;
     const exePath = candidate?.executablePath ?? currentConfig.executablePath;
-    return inspectLarpRuntime(larpDir, exePath, persistentSaveDir);
+    return inspectLarpRuntime(larpDir, exePath, resolvePreferredSaveDataDir({
+      ...currentConfig,
+      larpDir,
+      executablePath: exePath
+    }));
   });
 
   ipcMain.handle('larp:nvProfile', async () => {
@@ -732,6 +767,8 @@ function registerIpcHandlers() {
       installDir: path.dirname(foundExe)
     }, defaultInstallDir, defaultLarpDir);
     syncLarpConfigFiles(targetDir, currentConfig);
+  syncConfiguredSaveLocations(currentConfig);
+    syncConfiguredSaveLocations(currentConfig);
     appendLog('info', `ค้นหาและเชื่อมต่อตัวเกมอัตโนมัติแล้ว: ${foundExe}`);
     return { ok: true, ...buildConfigResponse() };
   });
@@ -866,13 +903,6 @@ function registerIpcHandlers() {
 
     try {
       const imported = importFromOldLarpFolder(oldDir, targetDir);
-      if (persistentSaveDir) {
-        preparePersistentSaves({
-          vaultDataDir: persistentSaveDir,
-          larpDir: targetDir,
-          backupDir: saveBackupDir
-        });
-      }
       const nextPatch = { larpDir: targetDir };
       const txtGameDir = readLarpGameDirTxt(targetDir);
       if (txtGameDir) {
@@ -886,6 +916,9 @@ function registerIpcHandlers() {
         ...currentConfig,
         ...nextPatch
       }, defaultInstallDir, defaultLarpDir);
+      if (persistentSaveDir) {
+        syncConfiguredSaveLocations(currentConfig);
+      }
       appendLog('info', `นำเข้าข้อมูล Larp สำเร็จ: ${imported.copiedItems.join(', ') || 'ไม่มีรายการเพิ่มเติม'}`);
       return {
         canceled: false,
@@ -1221,11 +1254,7 @@ app.whenReady().then(() => {
   }
 
   if (currentConfig?.enginePreset === 'larp' && currentConfig?.larpDir) {
-    preparePersistentSaves({
-      vaultDataDir: persistentSaveDir,
-      larpDir: currentConfig.larpDir,
-      backupDir: saveBackupDir
-    });
+    syncConfiguredSaveLocations(currentConfig);
   }
 
   registerIpcHandlers();
