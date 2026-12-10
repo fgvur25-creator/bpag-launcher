@@ -229,6 +229,33 @@ function buildLarpLaunchSpec(config, options = {}) {
   if (config?.larpHdr) {
     env.LARP_HDR = '1';
   }
+  if (config?.larpDisplayMode && config.larpDisplayMode !== 'auto') {
+    env.LARP_DISPLAY_MODE = String(config.larpDisplayMode);
+  }
+  if (config?.larpResolution && config.larpResolution !== 'auto') {
+    env.LARP_RESOLUTION = String(config.larpResolution);
+  }
+  if (config?.larpStretch && config.larpStretch !== 'auto') {
+    env.LARP_STRETCH = String(config.larpStretch);
+  }
+  if (config?.larpExposure && config.larpExposure !== 'auto') {
+    env.LARP_EXPOSURE = String(config.larpExposure);
+  }
+  if (config?.larpUpscaler && config.larpUpscaler !== 'auto') {
+    env.LARP_UPSCALER = String(config.larpUpscaler);
+  }
+  if (config?.larpUpscalerScale && config.larpUpscalerScale !== 'auto') {
+    env.LARP_UPSCALER_SCALE = String(config.larpUpscalerScale);
+  }
+  if (config?.larpSharpening && config.larpSharpening !== 'auto') {
+    env.LARP_SHARPENING = String(config.larpSharpening);
+  }
+  if (config?.larpFrameGen && config.larpFrameGen !== 'auto') {
+    env.LARP_FRAME_GENERATION = String(config.larpFrameGen);
+  }
+  if (config?.larpPerfOverlay) {
+    env.LARP_PERF_OVERLAY = '1';
+  }
 
   return {
     valid: errors.length === 0,

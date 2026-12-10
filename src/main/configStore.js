@@ -9,6 +9,14 @@ const ON_LAUNCH_ACTIONS = ['keep', 'minimize', 'close'];
 const LARP_CONSOLES = ['series-s', 'series-x'];
 const LARP_FRAME_RATES = ['30', '40', '60'];
 const LARP_LANGS = ['auto', 'en', 'de', 'fr', 'es', 'pl', 'pt-BR', 'ru', 'tr', 'zh-CN', 'zh-TW'];
+const LARP_DISPLAY_MODES = ['auto', 'borderless', 'windowed'];
+const LARP_RESOLUTIONS = ['auto', '3840x2160', '3440x1440', '2560x1440', '1920x1080', '1664x936', '1280x720'];
+const LARP_STRETCH_MODES = ['auto', '1', '0'];
+const LARP_EXPOSURE_VALUES = ['auto', '-1.0', '-0.5', '0.0', '+0.5', '+1.0', '+1.5', '+2.0'];
+const LARP_UPSCALERS = ['auto', 'dlss', 'fsr', 'off'];
+const LARP_UPSCALER_SCALES = ['auto', '1', '0.77', '0.667', '0.58', '0.5', '0.333'];
+const LARP_SHARPENINGS = ['auto', '0', '0.3', '0.5', '0.7', '0.9'];
+const LARP_FRAME_GENS = ['auto', 'off', '2x', '3x', '4x'];
 
 function getSystemSpecs() {
   const totalRamMb = Math.max(1024, Math.floor(os.totalmem() / (1024 * 1024)));
@@ -53,6 +61,15 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
     larpMfgUnlocker: false,
     larpHdr: false,
     larpLang: 'auto',
+    larpDisplayMode: 'auto',
+    larpResolution: 'auto',
+    larpStretch: 'auto',
+    larpExposure: 'auto',
+    larpUpscaler: 'auto',
+    larpUpscalerScale: 'auto',
+    larpSharpening: 'auto',
+    larpFrameGen: 'auto',
+    larpPerfOverlay: false,
     autoLaunchAfterLarp: false,
     lastInstalledLarp: null,
     shortcutRegisteredExe: '',
@@ -143,6 +160,17 @@ function sanitizeConfig(rawConfig, defaultInstallDir = '', defaultLarpDir = '') 
     larpMfgUnlocker: typeof raw.larpMfgUnlocker === 'boolean' ? raw.larpMfgUnlocker : defaults.larpMfgUnlocker,
     larpHdr: typeof raw.larpHdr === 'boolean' ? raw.larpHdr : defaults.larpHdr,
     larpLang: LARP_LANGS.includes(raw.larpLang) ? raw.larpLang : defaults.larpLang,
+    larpDisplayMode: LARP_DISPLAY_MODES.includes(raw.larpDisplayMode) ? raw.larpDisplayMode : defaults.larpDisplayMode,
+    larpResolution: LARP_RESOLUTIONS.includes(raw.larpResolution) ? raw.larpResolution : defaults.larpResolution,
+    larpStretch: LARP_STRETCH_MODES.includes(String(raw.larpStretch)) ? String(raw.larpStretch) : defaults.larpStretch,
+    larpExposure: LARP_EXPOSURE_VALUES.includes(String(raw.larpExposure)) ? String(raw.larpExposure) : defaults.larpExposure,
+    larpUpscaler: LARP_UPSCALERS.includes(raw.larpUpscaler) ? raw.larpUpscaler : defaults.larpUpscaler,
+    larpUpscalerScale: LARP_UPSCALER_SCALES.includes(String(raw.larpUpscalerScale))
+      ? String(raw.larpUpscalerScale)
+      : defaults.larpUpscalerScale,
+    larpSharpening: LARP_SHARPENINGS.includes(String(raw.larpSharpening)) ? String(raw.larpSharpening) : defaults.larpSharpening,
+    larpFrameGen: LARP_FRAME_GENS.includes(String(raw.larpFrameGen)) ? String(raw.larpFrameGen) : defaults.larpFrameGen,
+    larpPerfOverlay: typeof raw.larpPerfOverlay === 'boolean' ? raw.larpPerfOverlay : defaults.larpPerfOverlay,
     autoLaunchAfterLarp: typeof raw.autoLaunchAfterLarp === 'boolean' ? raw.autoLaunchAfterLarp : defaults.autoLaunchAfterLarp,
     lastInstalledLarp: sanitizeLastInstalledLarp(raw.lastInstalledLarp),
     shortcutRegisteredExe: typeof raw.shortcutRegisteredExe === 'string' ? raw.shortcutRegisteredExe.trim() : '',

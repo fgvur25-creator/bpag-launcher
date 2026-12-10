@@ -133,6 +133,31 @@ test('buildLaunchSpec builds LarpCity run command, flags, and LARP_* env variabl
     assert.equal(spec.env.LARP_FSR_PATH, path.join(binDir, 'fsr'));
     assert.equal(spec.env.LARP_MFG_UNLOCKER, '1');
     assert.equal(spec.env.LARP_HDR, '1');
+    assert.equal(spec.env.LARP_DISPLAY_MODE, undefined);
+
+    const displaySpec = buildLaunchSpec({
+      enginePreset: 'larp',
+      larpDir,
+      executablePath: scarlettExe,
+      larpDisplayMode: 'borderless',
+      larpResolution: '1920x1080',
+      larpStretch: '1',
+      larpExposure: '+0.5',
+      larpUpscaler: 'dlss',
+      larpUpscalerScale: '0.667',
+      larpSharpening: '0.5',
+      larpFrameGen: '2x',
+      larpPerfOverlay: true
+    });
+    assert.equal(displaySpec.env.LARP_DISPLAY_MODE, 'borderless');
+    assert.equal(displaySpec.env.LARP_RESOLUTION, '1920x1080');
+    assert.equal(displaySpec.env.LARP_STRETCH, '1');
+    assert.equal(displaySpec.env.LARP_EXPOSURE, '+0.5');
+    assert.equal(displaySpec.env.LARP_UPSCALER, 'dlss');
+    assert.equal(displaySpec.env.LARP_UPSCALER_SCALE, '0.667');
+    assert.equal(displaySpec.env.LARP_SHARPENING, '0.5');
+    assert.equal(displaySpec.env.LARP_FRAME_GENERATION, '2x');
+    assert.equal(displaySpec.env.LARP_PERF_OVERLAY, '1');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

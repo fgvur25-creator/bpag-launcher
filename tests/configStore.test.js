@@ -24,6 +24,8 @@ test('configStore persists and clamps resolution, RAM, and fixed cover URL', () 
     assert.equal(initial.installDir, tempDir);
     assert.equal(initial.enginePreset, 'larp');
     assert.equal(initial.larpConsole, 'series-s');
+    assert.equal(initial.larpDisplayMode, 'auto');
+    assert.equal(initial.larpResolution, 'auto');
     assert.ok(resolveCoverUrl(defaultCover).startsWith('file:///'));
     assert.equal(resolveCoverUrl(path.join(tempDir, 'missing.jpg')), '');
 

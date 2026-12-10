@@ -302,6 +302,31 @@ function syncLarpConfigFiles(larpDir, config) {
 
   fs.writeFileSync(path.join(resolvedLarpDir, 'options.ini'), optionsContent, 'utf8');
   ensureControlsIni(resolvedLarpDir);
+
+  const envBridgeLines = [
+    '# Managed by BPAG Launcher - passed to bin\\larp.exe at launch',
+    `LARP_FRAME_RATE=${frameRate}`,
+    `LARP_STREAM_BUDGET=${streamBudget}`
+  ];
+  const optionalPairs = [
+    ['LARP_DISPLAY_MODE', config?.larpDisplayMode],
+    ['LARP_RESOLUTION', config?.larpResolution],
+    ['LARP_STRETCH', config?.larpStretch],
+    ['LARP_EXPOSURE', config?.larpExposure],
+    ['LARP_UPSCALER', config?.larpUpscaler],
+    ['LARP_UPSCALER_SCALE', config?.larpUpscalerScale],
+    ['LARP_SHARPENING', config?.larpSharpening],
+    ['LARP_FRAME_GENERATION', config?.larpFrameGen]
+  ];
+  for (const [key, val] of optionalPairs) {
+    if (val && val !== 'auto') {
+      envBridgeLines.push(`${key}=${val}`);
+    }
+  }
+  if (config?.larpPerfOverlay) {
+    envBridgeLines.push('LARP_PERF_OVERLAY=1');
+  }
+  fs.writeFileSync(path.join(resolvedLarpDir, 'bpag-display.env'), `${envBridgeLines.join('\r\n')}\r\n`, 'utf8');
 }
 
 function ensureControlsIni(larpDir) {

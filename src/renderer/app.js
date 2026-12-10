@@ -1,5 +1,5 @@
 const state = {
-  appVersion: '1.2.0',
+  appVersion: '1.3.0',
   config: null,
   exeInfo: null,
   larpInfo: null,
@@ -154,7 +154,8 @@ function setExeStatusPill(pillEl, exeInfo) {
 
 function setDirty(isDirty) {
   state.dirty = isDirty;
-  el('settingsDirtyBadge').classList.toggle('hidden', !isDirty);
+  el('settingsDirtyBadge')?.classList.toggle('hidden', !isDirty);
+  el('graphicsDirtyBadge')?.classList.toggle('hidden', !isDirty);
 }
 
 function applyFixedCover(coverUrl) {
@@ -174,12 +175,14 @@ function applyFixedCover(coverUrl) {
 function setLarpStatusUi(larpInfo, enginePreset) {
   const homeBadge = el('larpRuntimeBadge');
   const settingsPill = el('settingsLarpStatusPill');
+  const graphicsPill = el('graphicsLarpStatusPill');
   const installerPill = el('installerLarpStatusPill');
   const hint = el('settingsLarpHint');
   const isLarp = enginePreset === 'larp';
 
   homeBadge.classList.toggle('hidden', !isLarp);
   settingsPill.classList.remove('ok', 'err');
+  graphicsPill?.classList.remove('ok', 'err');
   installerPill.classList.remove('ok', 'err');
 
   if (!larpInfo || !larpInfo.hasLarpExe) {
@@ -187,6 +190,10 @@ function setLarpStatusUi(larpInfo, enginePreset) {
     homeBadge.className = `status-badge warn${isLarp ? '' : ' hidden'}`;
     settingsPill.classList.add('err');
     settingsPill.textContent = 'ไม่พบ bin\\larp.exe';
+    if (graphicsPill) {
+      graphicsPill.classList.add('err');
+      graphicsPill.textContent = 'ไม่พบ bin\\larp.exe';
+    }
     installerPill.classList.add('err');
     installerPill.textContent = 'ยังไม่พร้อมใช้งาน';
     updateNavLarpBadge();
@@ -204,6 +211,10 @@ function setLarpStatusUi(larpInfo, enginePreset) {
   homeBadge.className = `status-badge ready${isLarp ? '' : ' hidden'}`;
   settingsPill.classList.add('ok');
   settingsPill.textContent = `LarpCity ${shortVer}`;
+  if (graphicsPill) {
+    graphicsPill.classList.add('ok');
+    graphicsPill.textContent = `LarpCity ${shortVer}`;
+  }
   installerPill.classList.add('ok');
   installerPill.textContent = `ติดตั้งแล้ว (${shortVer}${vendorText})`;
   updateNavLarpBadge();
@@ -295,12 +306,21 @@ function renderReleaseList() {
     return;
   }
 
-  for (const rel of list) {
+  const recommendedTag = list.find((item) => !item.prerelease)?.tagName || '';
+  const orderedList = recommendedTag
+    ? [
+        ...list.filter((item) => item.tagName === recommendedTag),
+        ...list.filter((item) => item.tagName !== recommendedTag)
+      ]
+    : list;
+
+  for (const rel of orderedList) {
+    const isRecommended = Boolean(recommendedTag && rel.tagName === recommendedTag);
     const isNewRelease = state.newlyDiscoveredTags.has(rel.tagName);
     const installedMatch = getInstalledReleaseMatch(rel);
 
     const card = document.createElement('div');
-    card.className = `release-card${isNewRelease ? ' is-new' : ''}${installedMatch.matched ? ' is-installed' : ''}`;
+    card.className = `release-card${isRecommended ? ' is-recommended' : ''}${isNewRelease ? ' is-new' : ''}${installedMatch.matched ? ' is-installed' : ''}`;
 
     const top = document.createElement('div');
     top.className = 'release-card-top';
@@ -318,6 +338,13 @@ function renderReleaseList() {
 
     tagGroup.appendChild(tag);
     tagGroup.appendChild(badge);
+
+    if (isRecommended) {
+      const recBadge = document.createElement('span');
+      recBadge.className = 'check-badge recommended';
+      recBadge.textContent = '★ แนะนำ (เสถียร)';
+      tagGroup.appendChild(recBadge);
+    }
 
     if (installedMatch.matched) {
       const installedBadge = document.createElement('span');
@@ -560,7 +587,7 @@ function renderLarpInstallerTab() {
       detail: info?.hasCache ? `${info.cacheEntries} ไฟล์` : 'รอรัน'
     },
     {
-      label: info?.hasGameExe ? 'BPAG-Saves\\ (Saves)' : 'data\\ (Saves)',
+      label: info?.hasGameExe ? 'BPAG-Saves' : 'Saves (data)',
       ok: Boolean(info?.hasData),
       detail: info?.dataEntries > 0 ? `มีเซฟ ${info.dataEntries} ไฟล์` : 'พร้อมบันทึก'
     },
@@ -598,7 +625,7 @@ function renderAll() {
   if (!cfg) return;
 
   const larpVer = state.larpInfo?.shortVersion || 'Built-in';
-  const rawAppVer = String(state.appVersion || '1.2.0').trim();
+  const rawAppVer = String(state.appVersion || '1.3.0').trim();
   const launcherVer = rawAppVer.startsWith('v') ? rawAppVer : `v${rawAppVer}`;
   el('titlebarGameName').textContent = cfg.gameName || 'BPAG Launcher';
   el('titlebarVersionPill').textContent = launcherVer;
@@ -629,9 +656,16 @@ function renderAll() {
 
   if (cfg.enginePreset === 'larp') {
     const consoleLabel = cfg.larpConsole === 'series-x' ? 'Xbox Series X' : 'Xbox Series S';
-    const introLabel = cfg.larpSkipIntro !== false ? 'ข้าม Intro' : 'เล่น Intro';
-    el('homeLaunchSummary').textContent =
-      `${consoleLabel} • ${cfg.larpFrameRate || '60'} FPS • Stream: ${cfg.larpStreamBudget || 'default'} • ${introLabel}`;
+    const screenParts = [consoleLabel, `${cfg.larpFrameRate || '60'} FPS`];
+    if (cfg.larpDisplayMode && cfg.larpDisplayMode !== 'auto') {
+      screenParts.push(cfg.larpDisplayMode === 'windowed' ? 'หน้าต่าง' : 'เต็มจอไร้ขอบ');
+    }
+    if (cfg.larpResolution && cfg.larpResolution !== 'auto') {
+      screenParts.push(cfg.larpResolution);
+    } else {
+      screenParts.push(cfg.larpSkipIntro !== false ? 'ข้าม Intro' : 'เล่น Intro');
+    }
+    el('homeLaunchSummary').textContent = screenParts.join(' • ');
     el('homeLarpSummary').textContent = state.larpInfo?.hasLarpExe
       ? `ติดตั้ง ${larpVer} ในตัวรันเชอร์แล้ว (bin\\larp.exe พร้อมใช้งาน)`
       : 'ไม่พบ bin\\larp.exe ในตัวรันเชอร์ — ไปที่แท็บ "ติดตั้ง Larp" เพื่อติดตั้งจากไฟล์ .zip';
@@ -704,9 +738,18 @@ function populateSettingsForm(cfg, exeInfo) {
   el('inputLarpStreamBudget').value = cfg.larpStreamBudget || 'default';
   el('inputLarpCardBudget').value = cfg.larpCardBudget || '';
   el('selectLarpLang').value = cfg.larpLang || 'auto';
+  el('selectLarpDisplayMode').value = cfg.larpDisplayMode || 'auto';
+  el('selectLarpResolution').value = cfg.larpResolution || 'auto';
+  el('selectLarpStretch').value = cfg.larpStretch || 'auto';
+  el('selectLarpExposure').value = cfg.larpExposure || 'auto';
+  el('selectLarpUpscaler').value = cfg.larpUpscaler || 'auto';
+  el('selectLarpUpscalerScale').value = cfg.larpUpscalerScale || 'auto';
+  el('selectLarpSharpening').value = cfg.larpSharpening || 'auto';
+  el('selectLarpFrameGen').value = cfg.larpFrameGen || 'auto';
   el('chkLarpSkipIntro').checked = cfg.larpSkipIntro !== false;
   el('chkLarpTrainer').checked = cfg.larpTrainer !== false;
   el('chkLarpDsTriggers').checked = cfg.larpDsTriggers !== false;
+  el('chkLarpPerfOverlay').checked = Boolean(cfg.larpPerfOverlay);
   el('chkLarpMfgUnlocker').checked = Boolean(cfg.larpMfgUnlocker);
   el('chkLarpHdr').checked = Boolean(cfg.larpHdr);
 
@@ -727,9 +770,18 @@ function collectSettingsFromForm() {
     larpStreamBudget: el('inputLarpStreamBudget').value.trim() || 'default',
     larpCardBudget: el('inputLarpCardBudget').value.trim(),
     larpLang: el('selectLarpLang').value,
+    larpDisplayMode: el('selectLarpDisplayMode').value,
+    larpResolution: el('selectLarpResolution').value,
+    larpStretch: el('selectLarpStretch').value,
+    larpExposure: el('selectLarpExposure').value,
+    larpUpscaler: el('selectLarpUpscaler').value,
+    larpUpscalerScale: el('selectLarpUpscalerScale').value,
+    larpSharpening: el('selectLarpSharpening').value,
+    larpFrameGen: el('selectLarpFrameGen').value,
     larpSkipIntro: el('chkLarpSkipIntro').checked,
     larpTrainer: el('chkLarpTrainer').checked,
     larpDsTriggers: el('chkLarpDsTriggers').checked,
+    larpPerfOverlay: el('chkLarpPerfOverlay').checked,
     larpMfgUnlocker: el('chkLarpMfgUnlocker').checked,
     larpHdr: el('chkLarpHdr').checked
   };
@@ -1445,9 +1497,18 @@ function bindEvents() {
     'inputLarpStreamBudget',
     'inputLarpCardBudget',
     'selectLarpLang',
+    'selectLarpDisplayMode',
+    'selectLarpResolution',
+    'selectLarpStretch',
+    'selectLarpExposure',
+    'selectLarpUpscaler',
+    'selectLarpUpscalerScale',
+    'selectLarpSharpening',
+    'selectLarpFrameGen',
     'chkLarpSkipIntro',
     'chkLarpTrainer',
     'chkLarpDsTriggers',
+    'chkLarpPerfOverlay',
     'chkLarpMfgUnlocker',
     'chkLarpHdr'
   ].forEach((id) => {
@@ -1460,6 +1521,7 @@ function bindEvents() {
   });
 
   el('btnSaveSettings').addEventListener('click', () => saveCurrentSettings());
+  el('btnSaveGraphics')?.addEventListener('click', () => saveCurrentSettings());
   el('btnSaveControls').addEventListener('click', saveControlsEditor);
   el('btnResetControls').addEventListener('click', resetControlsEditor);
 

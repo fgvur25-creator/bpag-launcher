@@ -57,8 +57,8 @@ if (Test-Path -LiteralPath $defaultAsar) {
 }
 
 $pkg = Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json
-$pkgVersion = if ($pkg.version) { [string]$pkg.version } else { '1.2.0' }
-$winVersion = if ($pkgVersion -match '^\d+\.\d+\.\d+$') { "$pkgVersion.0" } else { '1.2.0.0' }
+$pkgVersion = if ($pkg.version) { [string]$pkg.version } else { '1.3.0' }
+$winVersion = if ($pkgVersion -match '^\d+\.\d+\.\d+$') { "$pkgVersion.0" } else { '1.3.0.0' }
 
 # 4. Patch executable icon and metadata
 Write-Host 'Patching BPAG Launcher.exe icon and metadata...'

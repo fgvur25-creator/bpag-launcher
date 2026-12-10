@@ -12,91 +12,96 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Custom Frameless Title Bar -->
+    <!-- Unified Top Command HUD & Window Bar -->
     <header class="titlebar">
       <div class="titlebar-brand">
         <div class="brand-glyph" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
             <polygon points="12 2 21 7 21 17 12 22 3 17 3 7"></polygon>
             <polygon points="12 7 17 10 17 14 12 17 7 14 7 10"></polygon>
           </svg>
         </div>
-        <span class="titlebar-name" id="titlebarGameName">BPAG Launcher</span>
-        <span class="version-pill" id="titlebarVersionPill">v1.2.0</span>
+        <div class="brand-title-stack">
+          <span class="titlebar-name" id="titlebarGameName">BPAG Launcher</span>
+          <span class="version-pill" id="titlebarVersionPill">v1.3.0</span>
+        </div>
       </div>
+
+      <!-- Unique Floating Center Navigation Capsule -->
+      <nav class="nav-list top-nav-capsule" aria-label="เมนูหลัก">
+        <button class="nav-item active" data-tab="home">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </span>
+          <span class="nav-text">หน้าหลัก</span>
+        </button>
+        <button class="nav-item" data-tab="larp-installer">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            </svg>
+          </span>
+          <span class="nav-text">โหลด Larp</span>
+          <span class="nav-badge hidden" id="navLarpBadge">!</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </span>
+          <span class="nav-text">ตั้งค่าเกม</span>
+        </button>
+        <button class="nav-item" data-tab="graphics">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1">
+              <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </span>
+          <span class="nav-text">ตั้งค่ากราฟิกเกม</span>
+        </button>
+        <button class="nav-item" data-tab="controls">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1">
+              <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"></path>
+            </svg>
+          </span>
+          <span class="nav-text">ปุ่มควบคุม</span>
+        </button>
+        <button class="nav-item" data-tab="logs">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </span>
+          <span class="nav-text">บันทึกการทำงาน</span>
+        </button>
+      </nav>
+
       <div class="titlebar-controls">
-        <button class="win-btn" id="btnMinimize" title="Minimize" aria-label="Minimize">
+        <button class="win-btn" id="btnMinimize" title="ย่อหน้าต่าง" aria-label="Minimize">
           <svg viewBox="0 0 12 12" width="11" height="11"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.4"/></svg>
         </button>
-        <button class="win-btn" id="btnMaximize" title="Maximize" aria-label="Maximize">
+        <button class="win-btn" id="btnMaximize" title="ขยาย / คืนขนาด" aria-label="Maximize">
           <svg viewBox="0 0 12 12" width="11" height="11"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
         </button>
-        <button class="win-btn win-btn-close" id="btnClose" title="Close" aria-label="Close">
+        <button class="win-btn win-btn-close" id="btnClose" title="ปิดโปรแกรม" aria-label="Close">
           <svg viewBox="0 0 12 12" width="11" height="11"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.4"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5" stroke="currentColor" stroke-width="1.4"/></svg>
         </button>
       </div>
     </header>
 
     <div class="workspace">
-      <!-- Sidebar Navigation -->
-      <aside class="sidebar">
-        <nav class="nav-list" aria-label="เมนูหลัก">
-          <button class="nav-item active" data-tab="home">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="6 4 20 12 6 20 6 4"></polygon>
-            </svg>
-            <span>หน้าหลัก</span>
-          </button>
-          <button class="nav-item" data-tab="larp-installer">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-              <line x1="12" y1="22.08" x2="12" y2="12"></line>
-            </svg>
-            <span>ติดตั้ง Larp</span>
-            <span class="nav-badge hidden" id="navLarpBadge">!</span>
-          </button>
-          <button class="nav-item" data-tab="settings">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
-            <span>ตั้งค่าเกม</span>
-          </button>
-          <button class="nav-item" data-tab="controls">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="6" width="20" height="12" rx="2"></rect>
-              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"></path>
-            </svg>
-            <span>ปุ่มควบคุม</span>
-          </button>
-          <button class="nav-item" data-tab="logs">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-            <span>บันทึกการทำงาน</span>
-          </button>
-        </nav>
-
-        <div class="sidebar-footer">
-          <div class="sys-stat">
-            <span class="sys-label">Playtime</span>
-            <span class="sys-value" id="sidebarPlaytime">0 วินาที</span>
-          </div>
-          <div class="sys-stat">
-            <span class="sys-label" id="sidebarStatLabel1">เฟรมเรต</span>
-            <span class="sys-value" id="sidebarRam">60 FPS</span>
-          </div>
-          <div class="sys-stat">
-            <span class="sys-label" id="sidebarStatLabel2">Console</span>
-            <span class="sys-value" id="sidebarResolution">Series X</span>
-          </div>
-        </div>
-      </aside>
-
-      <!-- Main Content Views -->
       <main class="main-panel">
+        <!-- App Self-Update Banner -->
         <div class="app-update-banner hidden" id="appUpdateBanner" role="status" aria-live="polite">
           <div class="app-update-info">
             <span class="check-badge new" id="appUpdateBadge">อัปเดตใหม่</span>
@@ -114,7 +119,7 @@
           </div>
         </div>
 
-        <!-- HOME TAB -->
+        <!-- HOME TAB: Unique Widescreen Neo-Vice Stage + 3-Step Visual Dock -->
         <section class="tab-view active" id="tab-home">
           <div class="hero-card">
             <div class="hero-backdrop" id="heroBackdrop" aria-hidden="true">
@@ -125,50 +130,87 @@
               <div class="hero-scrim"></div>
             </div>
 
+            <!-- Decorative Corner HUD Framing -->
+            <div class="hud-corner hud-tl" aria-hidden="true"></div>
+            <div class="hud-corner hud-tr" aria-hidden="true"></div>
+            <div class="hud-corner hud-bl" aria-hidden="true"></div>
+            <div class="hud-corner hud-br" aria-hidden="true"></div>
+
             <div class="hero-content">
-              <div class="hero-badges">
-                <span class="status-badge" id="larpRuntimeBadge">LarpCity Runtime</span>
-                <span class="status-badge subtle" id="gameProcessBadge">พร้อมเปิดเกม</span>
-              </div>
-
-              <h1 class="hero-title" id="heroGameTitle">BPAG Launcher</h1>
-              <p class="hero-subtitle" id="heroGameSubtitle">LarpCity v1.3.0-rc.1 • Built-in Runtime</p>
-
-              <!-- Quick .EXE Target Card -->
-              <div class="exe-quick-card">
-                <div class="exe-quick-info">
-                  <div class="exe-quick-label-row">
-                    <span class="exe-quick-label" id="homeExeLabel">โฟลเดอร์ตัวเกมของคุณ</span>
-                    <span class="exe-status-pill" id="homeExeStatusPill">ยังไม่ได้เชื่อมตัวเกม</span>
+              <div class="hero-headline-row">
+                <div class="hero-headline-left">
+                  <div class="hero-badges">
+                    <span class="status-badge" id="larpRuntimeBadge">LarpCity Runtime</span>
+                    <span class="status-badge subtle" id="gameProcessBadge">พร้อมเปิดเกม</span>
                   </div>
-                  <div class="exe-quick-path" id="homeExePathText">กด "เลือกโฟลเดอร์เกม" เพื่อชี้ไปยังโฟลเดอร์ที่เก็บตัวเกม</div>
+
+                  <div class="hero-headline">
+                    <div class="hero-kicker">GRAND THEFT AUTO VI • XBOX SCARLETT LAUNCH DECK</div>
+                    <h1 class="hero-title" id="heroGameTitle">BPAG Launcher</h1>
+                    <p class="hero-subtitle" id="heroGameSubtitle">LarpCity v1.3.0 • พร้อมเล่นและเก็บเซฟเกมอัตโนมัติ</p>
+                  </div>
                 </div>
-                <div class="exe-quick-actions">
-                  <button class="btn btn-secondary" id="btnHomeBrowseGameFolder">เลือกโฟลเดอร์เกม</button>
-                  <button class="btn btn-secondary" id="btnHomeBrowseExe">เลือกไฟล์ .exe</button>
-                  <button class="btn btn-ghost" id="btnHomeOpenExeDir" title="เปิดโฟลเดอร์ไฟล์เกม">เปิดโฟลเดอร์</button>
+
+                <div class="hero-telemetry" aria-label="สถิติการเล่น">
+                  <div class="tele-chip">
+                    <span class="tele-dot tele-dot-pink"></span>
+                    <span class="tele-label">เล่นแล้ว</span>
+                    <span class="tele-val" id="sidebarPlaytime">0 วินาที</span>
+                  </div>
+                  <div class="tele-chip">
+                    <span class="tele-dot tele-dot-sunset"></span>
+                    <span class="tele-label" id="sidebarStatLabel1">FPS</span>
+                    <span class="tele-val" id="sidebarRam">60 FPS</span>
+                  </div>
+                  <div class="tele-chip">
+                    <span class="tele-dot tele-dot-cyan"></span>
+                    <span class="tele-label" id="sidebarStatLabel2">โหมด</span>
+                    <span class="tele-val" id="sidebarResolution">Series S</span>
+                  </div>
                 </div>
               </div>
 
-              <div class="hero-highlights">
-                <div class="highlight-box">
-                  <div class="highlight-title">การตั้งค่าการเปิดเกมปัจจุบัน</div>
-                  <div class="highlight-meta" id="homeLaunchSummary">Xbox Series X • 60 FPS • Stream: default • ข้าม Intro</div>
+              <!-- 3-Step Clear Setup Deck -->
+              <div class="home-step-deck">
+                <!-- Step 1 & 2: Game Location -->
+                <div class="exe-quick-card step-card step-main">
+                  <div class="step-tag">ขั้นตอนหลัก • ตัวเกม</div>
+                  <div class="exe-quick-info">
+                    <div class="exe-quick-label-row">
+                      <span class="exe-quick-label" id="homeExeLabel">โฟลเดอร์ตัวเกมของคุณ</span>
+                      <span class="exe-status-pill" id="homeExeStatusPill">ยังไม่ได้เชื่อมตัวเกม</span>
+                    </div>
+                    <div class="exe-quick-path" id="homeExePathText">กด "เลือกโฟลเดอร์เกม" หรือกด PLAY เพื่อค้นหาให้อัตโนมัติ</div>
+                  </div>
+                  <div class="exe-quick-actions">
+                    <button class="btn btn-secondary" id="btnHomeBrowseGameFolder">เลือกโฟลเดอร์เกม</button>
+                    <button class="btn btn-ghost" id="btnHomeBrowseExe">เลือกไฟล์ .exe</button>
+                    <button class="btn btn-ghost" id="btnHomeOpenExeDir" title="เปิดโฟลเดอร์ไฟล์เกม">เปิดโฟลเดอร์</button>
+                  </div>
                 </div>
-                <div class="highlight-box">
-                  <div class="highlight-title">สถานะ LarpCity ในตัวรันเชอร์</div>
-                  <div class="highlight-meta" id="homeLarpSummary">ติดตั้ง LarpCity v1.3.0-rc.1 ในตัวรันเชอร์เรียบร้อยแล้ว</div>
+
+                <div class="hero-highlights">
+                  <div class="highlight-box step-card">
+                    <div class="step-tag">ตั้งค่าที่ใช้อยู่</div>
+                    <div class="highlight-title">โหมดภาพ &amp; เฟรมเรต</div>
+                    <div class="highlight-meta" id="homeLaunchSummary">Xbox Series S • 60 FPS • Stream: default • ข้าม Intro</div>
+                  </div>
+                  <div class="highlight-box step-card">
+                    <div class="step-tag">ตัวรันเกมในแอพ</div>
+                    <div class="highlight-title">สถานะ LarpCity</div>
+                    <div class="highlight-meta" id="homeLarpSummary">ติดตั้ง LarpCity ในตัวรันเชอร์เรียบร้อยแล้ว</div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Bottom Launch Dock -->
+          <!-- Signature Neon Command Launch Bar -->
           <div class="launch-dock">
             <div class="patch-progress-area">
               <div class="progress-header">
                 <span id="dockStatusText">สถานะ: พร้อมใช้งาน</span>
-                <span id="dockVersionText">LarpCity v1.3.0-rc.1</span>
+                <span class="dock-version-tag" id="dockVersionText">LarpCity v1.3.0</span>
               </div>
               <div class="progress-track">
                 <div class="progress-fill" id="dockBarFill" style="width: 100%"></div>
@@ -176,7 +218,7 @@
             </div>
 
             <div class="launch-actions">
-              <button class="btn btn-secondary" id="btnOpenLarpInstaller">ติดตั้ง / จัดการ Larp</button>
+              <button class="btn btn-secondary" id="btnOpenLarpInstaller">โหลด / จัดการ Larp</button>
               <button class="btn btn-primary btn-play" id="btnPrimaryPlay">
                 <span class="play-icon" aria-hidden="true">▶</span>
                 <span id="btnPrimaryPlayLabel">PLAY GAME</span>
@@ -185,17 +227,23 @@
           </div>
         </section>
 
-        <!-- LARP INSTALLER TAB (GitHub Releases by GPU + Local Setup) -->
+        <!-- LARP INSTALLER TAB -->
         <section class="tab-view" id="tab-larp-installer">
           <div class="section-header">
             <div>
-              <h2>ติดตั้งและดาวน์โหลด LarpCity</h2>
-              <p class="section-desc">เลือกดาวน์โหลดแยกตามการ์ดจอ (NVIDIA / AMD / Intel Arc) และจัดการตัวเกมในที่เดียว</p>
+              <h2>ศูนย์ดาวน์โหลดและจัดการ LarpCity</h2>
+              <p class="section-desc">ทำตาม 3 ขั้นตอนด้านล่าง — เลือกการ์ดจอ กดติดตั้ง แล้วกลับหน้าแรกกด PLAY ได้เลย</p>
             </div>
             <div class="header-actions">
-              <button class="btn btn-secondary" id="btnInstallerImportOld">นำเข้าโฟลเดอร์เก่า...</button>
+              <button class="btn btn-secondary" id="btnInstallerImportOld">นำเข้าเซฟ / Larp เก่า...</button>
               <button class="btn btn-ghost" id="btnInstallerImportZip">ติดตั้งจากไฟล์ .zip...</button>
             </div>
+          </div>
+
+          <div class="quick-guide-strip" aria-label="ขั้นตอนแนะนำ">
+            <div class="guide-pill"><span class="guide-num">1</span><span class="guide-text">เลือกการ์ดจอ <strong>NVIDIA / AMD / Intel</strong></span></div>
+            <div class="guide-pill"><span class="guide-num">2</span><span class="guide-text">แนะนำรุ่น <strong>Release</strong> • กด <strong>FULL</strong> (หรือ <strong>UPDATE</strong>)</span></div>
+            <div class="guide-pill"><span class="guide-num">3</span><span class="guide-text">การ์ด NVIDIA กด <strong>Shader Heap</strong> 1 ครั้ง</span></div>
           </div>
 
           <div class="download-banner hidden" id="larpDownloadBanner">
@@ -215,7 +263,7 @@
             <!-- Left: Categorized GitHub Release Downloader -->
             <div class="panel-card">
               <div class="card-header">
-                <h3>เลือกเวอร์ชันตามการ์ดจอ</h3>
+                <h3>1. เลือกเวอร์ชันตามการ์ดจอ</h3>
                 <div class="card-header-badges">
                   <button
                     type="button"
@@ -253,12 +301,12 @@
             <!-- Right: Built-in Larp Status & Setup Tools -->
             <div class="panel-card">
               <div class="card-header">
-                <h3>สถานะ LarpCity ในตัวรันเชอร์</h3>
+                <h3>2. สถานะ &amp; เครื่องมือด่วน</h3>
                 <span class="exe-status-pill" id="installerLarpStatusPill">กำลังตรวจสอบ...</span>
               </div>
 
               <div class="installer-path-box">
-                <span class="sys-label">ตำแหน่งติดตั้งในตัวรันเชอร์:</span>
+                <span class="sys-label">ตำแหน่ง LarpCity ในตัวรันเชอร์ (คลิกเพื่อเปิด)</span>
                 <div class="exe-quick-path" id="installerLarpPath">-</div>
                 <small class="field-hint" id="installerBuildLine">-</small>
               </div>
@@ -269,7 +317,7 @@
 
               <div class="setup-step-box">
                 <div>
-                  <div class="setup-step-title">โฟลเดอร์ตัวเกมของคุณ</div>
+                  <div class="setup-step-title">โฟลเดอร์ตัวเกม (game_scarlett_master.exe)</div>
                   <div class="setup-step-desc" id="installerGameStatus">ยังไม่ได้เชื่อมตัวเกม — กด "เลือกโฟลเดอร์เกม..." หรือกด PLAY เพื่อค้นหาอัตโนมัติ</div>
                 </div>
                 <div class="btn-row">
@@ -283,7 +331,7 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </div>
                   <div class="action-tile-body">
-                    <div class="action-tile-title">ตั้งค่า Larp &amp; ตัวเกม</div>
+                    <div class="action-tile-title">ตั้งค่า Larp &amp; ภาพ</div>
                     <div class="action-tile-sub" id="tileLarpSummary">Series S • 60 FPS</div>
                   </div>
                 </button>
@@ -293,8 +341,8 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
                   </div>
                   <div class="action-tile-body">
-                    <div class="action-tile-title">ปุ่มควบคุม (Controls)</div>
-                    <div class="action-tile-sub" id="tileControlsSummary">เมาส์ &amp; คีย์บอร์ดในแอพ</div>
+                    <div class="action-tile-title">ตั้งค่าปุ่มควบคุม</div>
+                    <div class="action-tile-sub" id="tileControlsSummary">แก้ไขปุ่มในแอพ</div>
                   </div>
                 </button>
 
@@ -303,8 +351,8 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                   </div>
                   <div class="action-tile-body">
-                    <div class="action-tile-title">NVIDIA Shader Heap</div>
-                    <div class="action-tile-sub">ตั้งค่า 2048 MB</div>
+                    <div class="action-tile-title">Shader Heap</div>
+                    <div class="action-tile-sub">2048 MB (NVIDIA)</div>
                   </div>
                 </button>
 
@@ -314,7 +362,7 @@
                   </div>
                   <div class="action-tile-body">
                     <div class="action-tile-title">รวมไฟล์ Log</div>
-                    <div class="action-tile-sub">สร้าง zip-logs</div>
+                    <div class="action-tile-sub">แพ็ก zip แจ้งปัญหา</div>
                   </div>
                 </button>
               </div>
@@ -322,8 +370,8 @@
               <div class="compact-link-row">
                 <button class="btn-mini" id="btnInstallerOpenLarpDir">เปิด Larp</button>
                 <button class="btn-mini" id="btnInstallerOpenCache">เปิด cache\</button>
-                <button class="btn-mini" id="btnInstallerOpenData">เปิด data\</button>
-                <button class="btn-mini" id="btnInstallerRevealDefender">Defender</button>
+                <button class="btn-mini" id="btnInstallerOpenData">เปิดโฟลเดอร์เซฟ</button>
+                <button class="btn-mini" id="btnInstallerRevealDefender">ยกเว้น Defender</button>
                 <button class="btn-mini" id="btnInstallerRefresh">รีเฟรช</button>
               </div>
             </div>
@@ -334,32 +382,32 @@
         <section class="tab-view" id="tab-settings">
           <div class="section-header">
             <div>
-              <h2>ตั้งค่าเกมและ Launcher</h2>
-              <p class="section-desc">กำหนดตัวเกม ตั้งค่า LarpCity Runtime และรูปแบบคำสั่งเปิดเกม</p>
+              <h2>ตั้งค่าเกมและการแสดงผล</h2>
+              <p class="section-desc">ปรับรุ่นคอนโซล เฟรมเรต และไฟล์ตัวเกม (กด "บันทึกการตั้งค่า" ด้านขวาเมื่อปรับเสร็จ)</p>
             </div>
             <div class="header-actions">
-              <span class="save-hint hidden" id="settingsDirtyBadge">ยังไม่บันทึก</span>
+              <span class="save-hint hidden" id="settingsDirtyBadge">มีการแก้ไขที่ยังไม่บันทึก</span>
               <button class="btn btn-primary" id="btnSaveSettings">บันทึกการตั้งค่า</button>
             </div>
           </div>
 
           <div class="settings-scroll" id="settingsPanelGeneral">
-            <!-- Section 1: Executable & Branding -->
+            <!-- Section 1: Executable & Game Folder -->
             <div class="panel-card">
               <div class="card-header">
-                <h3>1. ตำแหน่งไฟล์เกม (.exe) และข้อมูล Launcher</h3>
+                <h3>1. ตำแหน่งไฟล์เกม (game_scarlett_master.exe)</h3>
                 <span class="exe-status-pill" id="settingsExeStatusPill">ยังไม่ได้เลือกไฟล์</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-field full-span">
-                  <label for="inputExePath">ตำแหน่งไฟล์เกม (.exe หรือ game_scarlett_master.exe)</label>
+                  <label for="inputExePath">ไฟล์ตัวเกมหลัก (.exe)</label>
                   <div class="input-with-buttons">
-                    <input type="text" id="inputExePath" placeholder="เช่น D:\Games\MyGame\game_scarlett_master.exe" />
+                    <input type="text" id="inputExePath" placeholder="เช่น C:\Games\GTA6\game_scarlett_master.exe" />
                     <button class="btn btn-secondary" type="button" id="btnSettingsBrowseExe">เลือกไฟล์ .exe...</button>
                     <button class="btn btn-ghost" type="button" id="btnSettingsRevealExe">เปิดตำแหน่ง</button>
                   </div>
-                  <small class="field-hint" id="settingsExeHint">เลือกไฟล์ .exe ของเกมคุณเพื่อใช้สำหรับปุ่ม PLAY</small>
+                  <small class="field-hint" id="settingsExeHint">ชี้ไปที่ไฟล์ game_scarlett_master.exe ในโฟลเดอร์ตัวเกม (เซฟเกมจะเก็บใน BPAG-Saves ของโฟลเดอร์นี้)</small>
                 </div>
 
                 <div class="form-field full-span">
@@ -376,55 +424,55 @@
             <!-- Section 2: LarpCity Runtime -->
             <div class="panel-card" id="larpSettingsCard">
               <div class="card-header">
-                <h3>2. ตั้งค่า LarpCity Runtime (ภายในตัวรันเชอร์)</h3>
+                <h3>2. ตั้งค่า LarpCity (ตัวรัน คอนโซล และเฟรมเรต)</h3>
                 <span class="exe-status-pill" id="settingsLarpStatusPill">กำลังตรวจสอบ...</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-field full-span">
-                  <label for="inputLarpDir">ตำแหน่งโฟลเดอร์ Larp (ค่าเริ่มต้นอยู่ในตัวรันเชอร์)</label>
+                  <label for="inputLarpDir">โฟลเดอร์ LarpCity (ปกติจะอยู่ในตัวรันเชอร์อัตโนมัติ)</label>
                   <div class="input-with-buttons">
                     <input type="text" id="inputLarpDir" placeholder="runtime\Larp" />
-                    <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpExe">เลือกไฟล์ larp.exe...</button>
+                    <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpExe">เลือก larp.exe...</button>
                     <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpDir">เลือกโฟลเดอร์...</button>
-                    <button class="btn btn-secondary" type="button" id="btnSettingsImportLarpZip">ติดตั้งจาก .zip...</button>
+                    <button class="btn btn-secondary" type="button" id="btnSettingsImportLarpZip">ติดตั้ง .zip...</button>
                     <button class="btn btn-ghost" type="button" id="btnSettingsOpenLarpDir">เปิดโฟลเดอร์</button>
                   </div>
                   <small class="field-hint" id="settingsLarpHint">เวอร์ชัน: กำลังตรวจสอบ BUILD.txt...</small>
                 </div>
 
                 <div class="form-field">
-                  <label for="selectLarpConsole">รุ่น Console จำลอง (--console)</label>
+                  <label for="selectLarpConsole">รุ่นเครื่องจำลอง (Console Mode)</label>
                   <select id="selectLarpConsole">
                     <option value="series-s">Xbox Series S (ค่าเริ่มต้น • แนะนำสำหรับ VRAM 6–12 GB)</option>
-                    <option value="series-x">Xbox Series X (รายละเอียดเต็ม)</option>
+                    <option value="series-x">Xbox Series X (รายละเอียดสูงสุด • กินสเปคมากขึ้น)</option>
                   </select>
                 </div>
 
                 <div class="form-field">
-                  <label for="selectLarpFrameRate">ล็อกเฟรมเรต (options.ini • LARP_FRAME_RATE)</label>
+                  <label for="selectLarpFrameRate">จำกัดเฟรมเรตสูงสุด (FPS)</label>
                   <select id="selectLarpFrameRate">
-                    <option value="60">60 FPS</option>
-                    <option value="40">40 FPS</option>
-                    <option value="30">30 FPS</option>
+                    <option value="60">60 FPS (ลื่นไหลแนะนำ)</option>
+                    <option value="40">40 FPS (ประหยัดสเปค)</option>
+                    <option value="30">30 FPS (การ์ดจอสเปคเริ่มต้น)</option>
                   </select>
                 </div>
 
                 <div class="form-field">
-                  <label for="inputLarpStreamBudget">Stream Budget MB (--stream-budget / options.ini)</label>
-                  <input type="text" id="inputLarpStreamBudget" placeholder="default หรือตัวเลข MB เช่น 2000" />
-                  <small class="field-hint">ใส่ default หรือตัวเลข MB ที่ต่ำกว่าค่าคอนโซลหาก VRAM เต็ม</small>
+                  <label for="inputLarpStreamBudget">Stream Budget MB (การโหลดเท็กซ์เจอร์)</label>
+                  <input type="text" id="inputLarpStreamBudget" placeholder="default หรือตัวเลข เช่น 2000" />
+                  <small class="field-hint">แนะนำปล่อยเป็น default หรือใส่ 2000 หากเจอปัญหา VRAM เต็ม</small>
                 </div>
 
                 <div class="form-field">
-                  <label for="inputLarpCardBudget">Card Budget MB (--card-budget - ไม่จำเป็นต้องใส่)</label>
-                  <input type="text" id="inputLarpCardBudget" placeholder="เว้นว่างเพื่อใช้ค่าอัตโนมัติ" />
+                  <label for="inputLarpCardBudget">Card Budget MB (ไม่จำเป็นต้องกรอก)</label>
+                  <input type="text" id="inputLarpCardBudget" placeholder="เว้นว่างเพื่อให้โปรแกรมจัดการเอง" />
                 </div>
 
                 <div class="form-field">
-                  <label for="selectLarpLang">ภาษาแสดงผลของ Larp (--lang)</label>
+                  <label for="selectLarpLang">ภาษาแสดงผลของเมนู Larp</label>
                   <select id="selectLarpLang">
-                    <option value="auto">Auto</option>
+                    <option value="auto">Auto (ตามเครื่อง)</option>
                     <option value="en">English (en)</option>
                     <option value="zh-CN">简体中文 (zh-CN)</option>
                     <option value="zh-TW">繁體中文 (zh-TW)</option>
@@ -437,31 +485,151 @@
                     <option value="tr">Türkçe (tr)</option>
                   </select>
                 </div>
-
-                <div class="form-field">
-                  <label>ตัวเลือกเสริมตอนรัน (Larp Flags)</label>
-                  <div class="btn-row">
-                    <label class="switch-label"><input type="checkbox" id="chkLarpSkipIntro" /><span>ข้าม Intro (-skipToIIS)</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkLarpTrainer" /><span>Trainer / F9-F10</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkLarpDsTriggers" /><span>DualSense Triggers</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkLarpMfgUnlocker" /><span>MFG Unlocker (RTX 30)</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkLarpHdr" /><span>HDR10</span></label>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- CONTROLS TAB (Sidebar below ตั้งค่าเกม) -->
+        <!-- GRAPHICS TAB -->
+        <section class="tab-view" id="tab-graphics">
+          <div class="section-header">
+            <div>
+              <h2>ตั้งค่ากราฟิกเกม</h2>
+              <p class="section-desc">ปรับหน้าจอเกม ความละเอียด DLSS/FSR Frame Generation และตัวเลือกเสริมผ่าน Larp (กด "บันทึกการตั้งค่า" ด้านขวา)</p>
+            </div>
+            <div class="header-actions">
+              <span class="save-hint hidden" id="graphicsDirtyBadge">มีการแก้ไขที่ยังไม่บันทึก</span>
+              <button class="btn btn-primary" id="btnSaveGraphics">บันทึกการตั้งค่า</button>
+            </div>
+          </div>
+
+          <div class="settings-scroll" id="settingsPanelGraphics">
+            <div class="panel-card" id="graphicsDisplayCard">
+              <div class="card-header">
+                <h3>1. หน้าจอเกมและคุณภาพภาพ (ส่งผ่าน Larp เข้าตัวเกมโดยตรง)</h3>
+                <span class="exe-status-pill" id="graphicsLarpStatusPill">กำลังตรวจสอบ...</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="selectLarpDisplayMode">รูปแบบหน้าจอเกม (Display Mode)</label>
+                  <select id="selectLarpDisplayMode">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10 ในเกม)</option>
+                    <option value="borderless">เต็มจอไร้ขอบ (Borderless Fullscreen)</option>
+                    <option value="windowed">โหมดหน้าต่าง (Windowed)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpResolution">ความละเอียดหน้าจอเกม (Resolution)</label>
+                  <select id="selectLarpResolution">
+                    <option value="auto">อัตโนมัติ (ตามโหมด Console / F10)</option>
+                    <option value="1920x1080">1920×1080 (Full HD • แนะนำ)</option>
+                    <option value="2560x1440">2560×1440 (2K QHD)</option>
+                    <option value="3440x1440">3440×1440 (Ultrawide)</option>
+                    <option value="3840x2160">3840×2160 (4K UHD)</option>
+                    <option value="1664x936">1664×936 (936p ประหยัด VRAM)</option>
+                    <option value="1280x720">1280×720 (HD 720p ลื่นสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpStretch">การปรับสัดส่วนหน้าจอ (Stretch)</label>
+                  <select id="selectLarpStretch">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="1">ยืดภาพเต็มหน้าต่าง/จอ</option>
+                    <option value="0">คงสัดส่วนภาพเดิม (ไม่ยืด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpExposure">ความสว่างหน้าจอเกม (Exposure EV)</label>
+                  <select id="selectLarpExposure">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="-1.0">-1.0 EV (มืดลงมาก)</option>
+                    <option value="-0.5">-0.5 EV (มืดลงเล็กน้อย)</option>
+                    <option value="0.0">0.0 EV (มาตรฐาน)</option>
+                    <option value="+0.5">+0.5 EV (สว่างขึ้น)</option>
+                    <option value="+1.0">+1.0 EV (สว่างชัดเจน)</option>
+                    <option value="+1.5">+1.5 EV (สว่างมาก)</option>
+                    <option value="+2.0">+2.0 EV (สว่างสูงสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpUpscaler">ตัวช่วยเร่งภาพ (DLSS / FSR)</label>
+                  <select id="selectLarpUpscaler">
+                    <option value="auto">อัตโนมัติ (DLSS/FSR ตามการ์ดจอ)</option>
+                    <option value="dlss">NVIDIA DLSS</option>
+                    <option value="fsr">AMD FSR 3.1 / 4</option>
+                    <option value="off">ปิด (ใช้ภาพเดิมของเกม)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpUpscalerScale">ความละเอียดเรนเดอร์ (Render Scale)</label>
+                  <select id="selectLarpUpscalerScale">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="1">Native 100% (คมที่สุด)</option>
+                    <option value="0.77">Ultra Quality (77%)</option>
+                    <option value="0.667">Quality (67% • แนะนำ)</option>
+                    <option value="0.58">Balanced (58%)</option>
+                    <option value="0.5">Performance (50% • ลื่นขึ้น)</option>
+                    <option value="0.333">Ultra Performance (33%)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpSharpening">ความคมชัดภาพ (Sharpening)</label>
+                  <select id="selectLarpSharpening">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="0">ปิด (0)</option>
+                    <option value="0.3">เบา (0.3)</option>
+                    <option value="0.5">ปานกลาง (0.5 • แนะนำ)</option>
+                    <option value="0.7">คมมาก (0.7)</option>
+                    <option value="0.9">คมสูงสุด (0.9)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectLarpFrameGen">สร้างเฟรมแทรก (Frame Generation)</label>
+                  <select id="selectLarpFrameGen">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="off">ปิด</option>
+                    <option value="2x">2x (เพิ่มเฟรมเรต 2 เท่า)</option>
+                    <option value="3x">3x</option>
+                    <option value="4x">4x</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card" id="graphicsOptionsCard">
+              <div class="card-header">
+                <h3>2. ตัวเลือกเสริมตอนเปิดเกม</h3>
+              </div>
+
+              <div class="switch-grid">
+                <label class="switch-label"><input type="checkbox" id="chkLarpSkipIntro" /><span>ข้ามวิดีโอ Intro เข้าเกมไวขึ้น</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpTrainer" /><span>เปิดเมนู Trainer (ปุ่ม F9 / F10)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpDsTriggers" /><span>รองรับสั่นไกจอย DualSense</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpPerfOverlay" /><span>แสดงแถบ FPS / VRAM (F9) ตลอดเวลา</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpMfgUnlocker" /><span>MFG Unlocker (RTX 30 Series)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpHdr" /><span>เปิดภาพ HDR10 (สำหรับจอที่รองรับ)</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CONTROLS TAB -->
         <section class="tab-view" id="tab-controls">
           <div class="section-header">
             <div>
-              <h2>ปุ่มควบคุมเมาส์และคีย์บอร์ด (controls.ini)</h2>
-              <p class="section-desc">ปรับโปรไฟล์ ความไวเมาส์ และปุ่มควบคุมทั้งหมดได้โดยตรงภายในตัวรันเชอร์</p>
+              <h2>ตั้งค่าปุ่มควบคุมเมาส์และคีย์บอร์ด</h2>
+              <p class="section-desc">เลือกโปรไฟล์สำเร็จรูป ปรับความไวเมาส์ และคลิกเปลี่ยนปุ่มตามถนัดได้ทันที (บันทึกเข้า controls.ini)</p>
             </div>
             <div class="header-actions">
-              <span class="save-hint hidden" id="controlsDirtyBadge">ยังไม่บันทึก</span>
+              <span class="save-hint hidden" id="controlsDirtyBadge">มีการแก้ไขที่ยังไม่บันทึก</span>
               <button class="btn btn-secondary" id="btnResetControls">รีเซ็ตค่าเริ่มต้น</button>
               <button class="btn btn-primary" id="btnSaveControls">บันทึกปุ่มควบคุม</button>
             </div>
@@ -470,13 +638,13 @@
           <div class="settings-scroll" id="settingsPanelControls">
             <div class="panel-card">
               <div class="card-header">
-                <h3>โปรไฟล์และการควบคุมเมาส์ (controls.ini)</h3>
+                <h3>โปรไฟล์หลักและความไวเมาส์</h3>
                 <span class="exe-status-pill" id="controlsFileStatusPill">กำลังโหลด...</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-field">
-                  <label>รูปแบบโปรไฟล์ (Profile)</label>
+                  <label>เลือกรูปแบบปุ่มควบคุม (Profile)</label>
                   <div class="segmented-control" id="controlsProfileGroup">
                     <button type="button" class="seg-btn active" data-profile="classic">Classic PC</button>
                     <button type="button" class="seg-btn" data-profile="modern">Modern</button>
@@ -486,7 +654,7 @@
 
                 <div class="form-field">
                   <div class="range-header">
-                    <label for="rangeCtrlSensitivity">ความไวเมาส์ (Sensitivity)</label>
+                    <label for="rangeCtrlSensitivity">ความไวเมาส์ปกติ</label>
                     <span class="range-value" id="ctrlSensLabel">1.0</span>
                   </div>
                   <input type="range" id="rangeCtrlSensitivity" min="0.1" max="5.0" step="0.1" />
@@ -494,7 +662,7 @@
 
                 <div class="form-field">
                   <div class="range-header">
-                    <label for="rangeCtrlAdsSens">ความไวตอนเล็งอาวุธ (ADS Sensitivity)</label>
+                    <label for="rangeCtrlAdsSens">ความไวเมาส์ตอนเล็งปืน (ADS)</label>
                     <span class="range-value" id="ctrlAdsLabel">1.0</span>
                   </div>
                   <input type="range" id="rangeCtrlAdsSens" min="0.1" max="2.0" step="0.05" />
@@ -502,7 +670,7 @@
 
                 <div class="form-field">
                   <div class="range-header">
-                    <label for="rangeCtrlWalkScale">ความเร็วเดินช้า (Walk Scale)</label>
+                    <label for="rangeCtrlWalkScale">ความเร็วเวลาเดินช้า</label>
                     <span class="range-value" id="ctrlWalkLabel">0.4</span>
                   </div>
                   <input type="range" id="rangeCtrlWalkScale" min="0.1" max="1.0" step="0.05" />
@@ -510,21 +678,21 @@
 
                 <div class="form-field">
                   <div class="range-header">
-                    <label for="rangeCtrlStickDrag">ระยะลากปริศนา (Stick Drag Range)</label>
+                    <label for="rangeCtrlStickDrag">ระยะลากแก้ปริศนา (Stick Drag)</label>
                     <span class="range-value" id="ctrlDragLabel">400</span>
                   </div>
                   <input type="range" id="rangeCtrlStickDrag" min="50" max="5000" step="50" />
                 </div>
 
-                <div class="form-field">
-                  <label>ตัวเลือกเมาส์และการขับขี่</label>
-                  <div class="btn-row">
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlInvertY" /><span>กลับแกน Y</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlWheelInvert" /><span>กลับลูกกลิ้งเมาส์</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlVehicleCenter" /><span>จัดกล้องรถอัตโนมัติ</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlKbdDriving" /><span>ขับรถด้วย WASD</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlLmbMelee" /><span>คลิกซ้ายต่อยมือเปล่า</span></label>
-                    <label class="switch-label"><input type="checkbox" id="chkCtrlFlightMouse" /><span>ใช้เมาส์ขับเครื่องบิน</span></label>
+                <div class="form-field full-span">
+                  <label>ตัวเลือกเสริมการควบคุม</label>
+                  <div class="switch-grid">
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlInvertY" /><span>กลับแกนมุมกล้องขึ้น-ลง</span></label>
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlWheelInvert" /><span>กลับทิศทางลูกกลิ้งเมาส์</span></label>
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlVehicleCenter" /><span>จัดกล้องหน้ารถตรงอัตโนมัติ</span></label>
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlKbdDriving" /><span>ขับรถด้วยปุ่ม WASD</span></label>
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlLmbMelee" /><span>คลิกซ้ายต่อยเมื่อไม่ถือปืน</span></label>
+                    <label class="switch-label"><input type="checkbox" id="chkCtrlFlightMouse" /><span>ใช้เมาส์ควบคุมเครื่องบิน</span></label>
                   </div>
                 </div>
               </div>
@@ -538,8 +706,8 @@
         <section class="tab-view" id="tab-logs">
           <div class="section-header">
             <div>
-              <h2>บันทึกการทำงาน (Launcher &amp; Larp Console)</h2>
-              <p class="section-desc">แสดงคำสั่งเปิดเกม การติดตั้ง Larp และ Log จากตัวเกม</p>
+              <h2>บันทึกการทำงาน (System Console)</h2>
+              <p class="section-desc">ดูสถานะการติดตั้ง Larp การจัดการเซฟเกม และข้อความจากตัวเกมแบบเรียลไทม์</p>
             </div>
             <div class="header-actions">
               <button class="btn btn-secondary" id="btnClearLogs">ล้างบันทึก</button>
