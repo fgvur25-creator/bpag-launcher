@@ -1,5 +1,5 @@
 const state = {
-  appVersion: '1.1.0',
+  appVersion: '1.2.0',
   config: null,
   exeInfo: null,
   larpInfo: null,
@@ -598,7 +598,7 @@ function renderAll() {
   if (!cfg) return;
 
   const larpVer = state.larpInfo?.shortVersion || 'Built-in';
-  const rawAppVer = String(state.appVersion || '1.1.0').trim();
+  const rawAppVer = String(state.appVersion || '1.2.0').trim();
   const launcherVer = rawAppVer.startsWith('v') ? rawAppVer : `v${rawAppVer}`;
   el('titlebarGameName').textContent = cfg.gameName || 'BPAG Launcher';
   el('titlebarVersionPill').textContent = launcherVer;
