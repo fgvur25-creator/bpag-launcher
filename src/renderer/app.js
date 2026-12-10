@@ -17,7 +17,9 @@ const state = {
   isInstallingLarp: false,
   gameRunning: false,
   selectedDisplayMode: 'borderless',
-  dirty: false
+  dirty: false,
+  appUpdate: null,
+  appUpdateDismissedTag: ''
 };
 
 const el = (id) => document.getElementById(id);
@@ -819,6 +821,63 @@ async function handleBrowseLarpExe() {
   await refreshLivePreview();
 }
 
+function renderAppUpdateBanner(progress = null) {
+  const banner = el('appUpdateBanner');
+  if (!banner) return;
+
+  const info = state.appUpdate;
+  if (!info?.updateAvailable || (info.tagName && info.tagName === state.appUpdateDismissedTag && info.state === 'available')) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  banner.classList.remove('hidden');
+  const titleEl = el('appUpdateTitle');
+  const metaEl = el('appUpdateMeta');
+  const trackEl = el('appUpdateProgressTrack');
+  const barEl = el('appUpdateProgressBar');
+  const installBtn = el('btnInstallAppUpdate');
+  const dismissBtn = el('btnDismissAppUpdate');
+
+  const sizeHint = info.asset?.sizeLabel ? ` (${info.asset.sizeLabel})` : '';
+  titleEl.textContent = `พบ BPAG Launcher เวอร์ชันใหม่ ${info.tagName}${sizeHint} • เวอร์ชันปัจจุบัน v${info.currentVersion || state.appVersion}`;
+
+  if (info.state === 'downloading') {
+    trackEl.classList.remove('hidden');
+    const pct = progress?.percent || 0;
+    barEl.style.width = `${pct}%`;
+    const speed = progress?.speedBytesPerSec ? ` • ${formatBytes(progress.speedBytesPerSec)}/s` : '';
+    metaEl.textContent = progress?.phase === 'extracting'
+      ? 'กำลังแตกไฟล์แพ็กเกจอัปเดต...'
+      : `กำลังดาวน์โหลดอัปเดต ${pct}%${speed}`;
+    installBtn.disabled = true;
+    installBtn.textContent = 'กำลังอัปเดต...';
+    dismissBtn.classList.add('hidden');
+  } else if (info.state === 'applying') {
+    trackEl.classList.remove('hidden');
+    barEl.style.width = '100%';
+    metaEl.textContent = 'กำลังติดตั้งอัปเดตและรีสตาร์ทตัวรันเชอร์อัตโนมัติ...';
+    installBtn.disabled = true;
+    installBtn.textContent = 'กำลังรีสตาร์ท...';
+    dismissBtn.classList.add('hidden');
+  } else {
+    trackEl.classList.add('hidden');
+    barEl.style.width = '0%';
+    metaEl.textContent = 'เซฟเกม, LarpCity Runtime และ Shader Cache ทั้งหมดจะถูกเก็บไว้ครบ';
+    installBtn.disabled = false;
+    installBtn.textContent = 'อัปเดตและรีสตาร์ท';
+    dismissBtn.classList.remove('hidden');
+  }
+}
+
+async function handleInstallAppUpdate() {
+  const res = await window.launcherAPI.appUpdate.install();
+  if (!res?.ok) {
+    showToast(res?.error || 'ไม่สามารถอัปเดตตัวรันเชอร์ได้', 'error');
+    renderAppUpdateBanner();
+  }
+}
+
 async function handleImportLarpZip() {
   state.isInstallingLarp = true;
   renderPrimaryPlayButton();
@@ -1481,19 +1540,41 @@ function bindEvents() {
       updateLiveSyncUi({ syncing: false, checkedAt: status.checkedAt });
     }
   });
+
+  el('btnInstallAppUpdate')?.addEventListener('click', handleInstallAppUpdate);
+  el('btnDismissAppUpdate')?.addEventListener('click', () => {
+    if (state.appUpdate?.tagName) {
+      state.appUpdateDismissedTag = state.appUpdate.tagName;
+    }
+    renderAppUpdateBanner();
+  });
+  window.launcherAPI.appUpdate?.onStatusChange((status) => {
+    const prevAvailable = Boolean(state.appUpdate?.updateAvailable);
+    const prevTag = state.appUpdate?.tagName || '';
+    state.appUpdate = status;
+    renderAppUpdateBanner();
+    if (status?.updateAvailable && (!prevAvailable || prevTag !== status.tagName)) {
+      showToast(`พบ BPAG Launcher ${status.tagName} พร้อมให้อัปเดตแล้ว`, 'info');
+    }
+  });
+  window.launcherAPI.appUpdate?.onProgress((progress) => {
+    renderAppUpdateBanner(progress);
+  });
 }
 
 async function init() {
   bindEvents();
 
-  const [cfgRes, specs, gameStatus, gpuInfo] = await Promise.all([
+  const [cfgRes, specs, gameStatus, gpuInfo, appUpdateStatus] = await Promise.all([
     window.launcherAPI.config.get(),
     window.launcherAPI.config.getSystemSpecs(),
     window.launcherAPI.game.getStatus(),
-    window.launcherAPI.larp.getGpuInfo()
+    window.launcherAPI.larp.getGpuInfo(),
+    window.launcherAPI.appUpdate ? window.launcherAPI.appUpdate.getStatus() : Promise.resolve(null)
   ]);
 
   state.appVersion = cfgRes.appVersion || state.appVersion;
+  state.appUpdate = appUpdateStatus;
   state.config = cfgRes.config;
   state.exeInfo = cfgRes.exeInfo;
   state.larpInfo = cfgRes.larpInfo;
@@ -1514,6 +1595,7 @@ async function init() {
 
   selectVendorTab(gpuInfo?.recommendedVendor || 'nvidia');
   renderAll();
+  renderAppUpdateBanner();
   populateSettingsForm(state.config, state.exeInfo);
   loadControlsEditor({ silent: true });
   fetchReleasesFromGitHub({ silent: true });

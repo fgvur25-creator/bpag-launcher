@@ -61,5 +61,13 @@ contextBridge.exposeInMainWorld('launcherAPI', {
     onLog: (cb) => subscribe('launcher:log', cb),
     getDiscordStatus: () => ipcRenderer.invoke('discord:getStatus'),
     onDiscordStatusChange: (cb) => subscribe('discord:status', cb)
+  },
+
+  appUpdate: {
+    getStatus: () => ipcRenderer.invoke('appUpdate:getStatus'),
+    check: () => ipcRenderer.invoke('appUpdate:check'),
+    install: () => ipcRenderer.invoke('appUpdate:install'),
+    onStatusChange: (cb) => subscribe('appUpdate:status', cb),
+    onProgress: (cb) => subscribe('appUpdate:progress', cb)
   }
 });

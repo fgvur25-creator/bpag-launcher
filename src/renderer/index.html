@@ -97,6 +97,23 @@
 
       <!-- Main Content Views -->
       <main class="main-panel">
+        <div class="app-update-banner hidden" id="appUpdateBanner" role="status" aria-live="polite">
+          <div class="app-update-info">
+            <span class="check-badge new" id="appUpdateBadge">อัปเดตใหม่</span>
+            <div class="app-update-text-wrap">
+              <div class="app-update-title" id="appUpdateTitle">พบ BPAG Launcher เวอร์ชันใหม่</div>
+              <div class="app-update-meta" id="appUpdateMeta">ข้อมูลเซฟเกมและการตั้งค่าทั้งหมดจะถูกเก็บไว้อัตโนมัติ</div>
+              <div class="download-progress-track hidden" id="appUpdateProgressTrack">
+                <div class="download-progress-fill" id="appUpdateProgressBar" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="app-update-actions">
+            <button class="btn btn-primary" type="button" id="btnInstallAppUpdate">อัปเดตและรีสตาร์ท</button>
+            <button class="btn btn-ghost" type="button" id="btnDismissAppUpdate">ภายหลัง</button>
+          </div>
+        </div>
+
         <!-- HOME TAB -->
         <section class="tab-view active" id="tab-home">
           <div class="hero-card">

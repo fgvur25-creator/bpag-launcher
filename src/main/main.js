@@ -40,6 +40,11 @@ const {
   preparePersistentSaves,
   syncSavesAfterExit
 } = require('./saveManager');
+const {
+  checkForLauncherUpdate,
+  downloadAndStageLauncherUpdate,
+  launchSelfUpdateApplier
+} = require('./launcherUpdateService');
 const { version: APP_VERSION } = require('../../package.json');
 
 let discordRpcClient = null;
@@ -69,6 +74,18 @@ const releaseWatcherState = {
   knownTags: new Set(),
   knownAssetKeys: new Set(),
   hasBaseline: false
+};
+
+const appUpdateState = {
+  timer: null,
+  initialTimer: null,
+  status: {
+    state: 'idle',
+    updateAvailable: false,
+    currentVersion: APP_VERSION,
+    latestVersion: APP_VERSION
+  },
+  installing: false
 };
 
 function sendToRenderer(channel, payload) {
@@ -988,6 +1005,76 @@ function registerIpcHandlers() {
   }));
 
   ipcMain.handle('game:launch', async () => launchConfiguredGame());
+
+  ipcMain.handle('appUpdate:getStatus', () => appUpdateState.status);
+
+  ipcMain.handle('appUpdate:check', async () => checkAppUpdateNow({ silent: false }));
+
+  ipcMain.handle('appUpdate:install', async () => {
+    if (appUpdateState.installing) {
+      return { ok: false, error: 'กำลังดาวน์โหลดอัปเดตตัวรันเชอร์อยู่แล้ว' };
+    }
+    if (activeGameProcess) {
+      return { ok: false, error: 'กรุณาปิดเกมก่อนทำการอัปเดต BPAG Launcher' };
+    }
+
+    let info = appUpdateState.status;
+    if (!info?.updateAvailable || !info?.asset?.url) {
+      info = await checkAppUpdateNow({ silent: true });
+    }
+    if (!info?.updateAvailable || !info?.asset?.url) {
+      return { ok: false, error: 'BPAG Launcher เป็นเวอร์ชันล่าสุดแล้ว' };
+    }
+
+    if (!app.isPackaged) {
+      return {
+        ok: false,
+        isDevMode: true,
+        error: `พบเวอร์ชันใหม่ ${info.tagName} (โหมดพัฒนา npm start กรุณาอัปเดตผ่าน git pull หรือเปิดจาก BPAG Launcher.exe)`
+      };
+    }
+
+    appUpdateState.installing = true;
+    sendToRenderer('appUpdate:status', {
+      ...info,
+      state: 'downloading'
+    });
+    appendLog('info', `กำลังดาวน์โหลดอัปเดต BPAG Launcher ${info.tagName}...`);
+
+    try {
+      const exePath = path.resolve(app.getPath('exe'));
+      const staged = await downloadAndStageLauncherUpdate(info, {
+        targetDir: path.dirname(exePath),
+        exeName: path.basename(exePath),
+        currentPid: process.pid,
+        onProgress: (p) => {
+          sendToRenderer('appUpdate:progress', {
+            ...p,
+            tagName: info.tagName
+          });
+        }
+      });
+
+      sendToRenderer('appUpdate:status', {
+        ...info,
+        state: 'applying'
+      });
+      appendLog('info', `เตรียมไฟล์อัปเดต ${info.tagName} เสร็จแล้ว กำลังรีสตาร์ท BPAG Launcher...`);
+
+      launchSelfUpdateApplier(staged.scriptPath);
+      setTimeout(() => app.quit(), 250);
+      return { ok: true, updatingTo: info.tagName };
+    } catch (err) {
+      appUpdateState.installing = false;
+      sendToRenderer('appUpdate:status', {
+        ...info,
+        state: 'available',
+        error: err.message
+      });
+      appendLog('error', `อัปเดต BPAG Launcher ไม่สำเร็จ: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
 }
 
 function collectReleaseSnapshot(data) {
@@ -1157,6 +1244,53 @@ function stopReleaseWatcher() {
   clearFollowUpReleaseTimers();
 }
 
+async function checkAppUpdateNow({ silent = true } = {}) {
+  try {
+    const res = await checkForLauncherUpdate({ currentVersion: APP_VERSION });
+    const nextStatus = {
+      ...res,
+      state: res.updateAvailable ? 'available' : 'up-to-date'
+    };
+    const newlyFound = res.updateAvailable && (
+      !appUpdateState.status?.updateAvailable ||
+      appUpdateState.status?.tagName !== res.tagName
+    );
+    appUpdateState.status = nextStatus;
+    sendToRenderer('appUpdate:status', nextStatus);
+    if (newlyFound) {
+      appendLog('info', `พบ BPAG Launcher เวอร์ชันใหม่ ${res.tagName} บน GitHub (เวอร์ชันปัจจุบัน v${APP_VERSION})`);
+    }
+    return nextStatus;
+  } catch (err) {
+    if (!silent) {
+      appendLog('warn', `ตรวจสอบอัปเดต BPAG Launcher ไม่สำเร็จ: ${err.message}`);
+    }
+    return appUpdateState.status;
+  }
+}
+
+function startAppUpdateWatcher() {
+  if (appUpdateState.initialTimer) clearTimeout(appUpdateState.initialTimer);
+  if (appUpdateState.timer) clearInterval(appUpdateState.timer);
+  appUpdateState.initialTimer = setTimeout(() => {
+    checkAppUpdateNow({ silent: true }).catch(() => {});
+  }, 2500);
+  appUpdateState.timer = setInterval(() => {
+    checkAppUpdateNow({ silent: true }).catch(() => {});
+  }, 15 * 60 * 1000);
+}
+
+function stopAppUpdateWatcher() {
+  if (appUpdateState.initialTimer) {
+    clearTimeout(appUpdateState.initialTimer);
+    appUpdateState.initialTimer = null;
+  }
+  if (appUpdateState.timer) {
+    clearInterval(appUpdateState.timer);
+    appUpdateState.timer = null;
+  }
+}
+
 app.whenReady().then(() => {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.bpag.launcher');
@@ -1278,6 +1412,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   createWindow();
   scheduleNextReleasePoll();
+  startAppUpdateWatcher();
 
   discordRpcClient = createDiscordRpcClient({
     onStatusChange: (status) => sendToRenderer('discord:status', status),
@@ -1296,6 +1431,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   stopReleaseWatcher();
+  stopAppUpdateWatcher();
   discordRpcClient?.stop();
 });
 
