@@ -1376,14 +1376,6 @@ function bindEvents() {
     const dir = el('inputInstallDir').value.trim();
     if (dir) window.launcherAPI.files.openFolder(dir);
   });
-  el('btnSettingsCreateShortcuts')?.addEventListener('click', async () => {
-    const res = await window.launcherAPI.files.createWindowsShortcuts();
-    if (res?.ok) {
-      showToast('สร้างไอคอนบน Desktop และเพิ่มเข้า Windows Search สำเร็จ', 'success');
-    } else {
-      showToast(res?.error || 'ไม่สามารถสร้างทางลัดได้', 'error');
-    }
-  });
 
   [
     'inputExePath',
