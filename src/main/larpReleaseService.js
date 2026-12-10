@@ -4,6 +4,7 @@ const http = require('http');
 const https = require('https');
 
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/larpcity/larp/releases?per_page=15';
+const GITHUB_TAGS_PAGE = 'https://github.com/larpcity/larp/tags';
 const GITHUB_RELEASES_PAGE = 'https://github.com/larpcity/larp/releases';
 const GITHUB_RELEASES_ATOM = 'https://github.com/larpcity/larp/releases.atom';
 const MAX_REDIRECTS = 8;
@@ -36,7 +37,11 @@ function classifyAsset(assetName) {
     vendor = 'intel-arc';
   } else if (lower.includes('-windows-amd-') || lower.includes('-amd-windows')) {
     vendor = 'amd';
-  } else if (/-windows-(full|update)\.zip$/i.test(lower)) {
+  } else if (
+    lower.includes('-windows-nvidia-') ||
+    lower.includes('-nvidia-windows') ||
+    /-windows-(full|update)\.zip$/i.test(lower)
+  ) {
     vendor = 'nvidia';
   }
 
@@ -275,16 +280,126 @@ function parseExpandedAssetsHtml(htmlText, tagName, origin = 'https://github.com
 
     const sizeMatch = li.match(/>(\d+(?:\.\d+)?\s*(?:KB|MB|GB|Bytes?))</i);
     const sizeLabel = sizeMatch?.[1]?.trim() || '';
+    const dateMatch = li.match(/<relative-time[^>]+datetime="([^"]+)"/i);
+    const publishedAt = dateMatch?.[1]?.trim() || '';
 
     grouped[classified.vendor][classified.packageType] = {
       name: fileName,
       size: 0,
       sizeLabel,
+      publishedAt,
       url: fullUrl
     };
   }
 
   return grouped;
+}
+
+function isPreReleaseTag(tagName = '', title = '') {
+  return /\b(rc|test|alpha|beta)\b/i.test(tagName) || /\[test\]|release candidate/i.test(title);
+}
+
+function parseTagsPageHtml(htmlText, origin = 'https://github.com') {
+  const html = String(htmlText || '');
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const entries = [];
+  const seen = new Set();
+
+  const rowRegex = /<div class="Box-row[^"]*"[\s\S]*?(?=<div class="Box-row|$)/gi;
+  const rows = html.match(rowRegex) || [html];
+
+  for (const block of rows) {
+    const tagMatches = [...block.matchAll(/href="([^"]*\/releases\/tag\/([^"/?#]+))"/gi)];
+    for (const match of tagMatches) {
+      let tagName = match[2] || '';
+      try {
+        tagName = decodeURIComponent(tagName);
+      } catch {
+        // Keep raw tag name if malformed percent-encoding
+      }
+      tagName = tagName.trim();
+      if (!tagName || seen.has(tagName)) continue;
+      seen.add(tagName);
+
+      const rawHref = decodeXmlEntities(match[1] || '');
+      const htmlUrl = rawHref.startsWith('http') ? rawHref : `${cleanOrigin}${rawHref}`;
+      const dateMatch = block.match(/<relative-time[^>]+datetime="([^"]+)"/i);
+      const updated = (dateMatch?.[1] || '').trim();
+      const prerelease = isPreReleaseTag(tagName);
+
+      entries.push({
+        tagName,
+        name: `LarpCity ${tagName}${prerelease ? ' [Test]' : ''}`,
+        updated,
+        htmlUrl,
+        prerelease
+      });
+    }
+  }
+
+  const nextMatch = html.match(/href="([^"]*\/tags\?after=[^"]+)"/i);
+  let nextUrl = '';
+  if (nextMatch?.[1]) {
+    const decodedNext = decodeXmlEntities(nextMatch[1]);
+    nextUrl = decodedNext.startsWith('http') ? decodedNext : `${cleanOrigin}${decodedNext}`;
+  }
+
+  return { entries, nextUrl };
+}
+
+async function fetchTextUrl(targetUrl, options = {}) {
+  const res = await requestUrl(targetUrl, {
+    timeoutMs: options.timeoutMs || 12000,
+    signal: options.signal,
+    headers: {
+      Accept: options.accept || 'text/html',
+      'Cache-Control': 'no-cache'
+    }
+  });
+  const chunks = [];
+  for await (const chunk of res) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function fetchTagEntriesFromTagsPage({ tagsUrl = GITHUB_TAGS_PAGE, maxPages = 5, signal } = {}) {
+  const entries = [];
+  const seen = new Set();
+  let currentUrl = tagsUrl;
+
+  for (let page = 0; page < maxPages && currentUrl; page += 1) {
+    const urlObj = new URL(currentUrl);
+    const html = await fetchTextUrl(currentUrl, { signal, accept: 'text/html' });
+    const parsed = parseTagsPageHtml(html, urlObj.origin);
+    for (const entry of parsed.entries) {
+      if (!seen.has(entry.tagName)) {
+        seen.add(entry.tagName);
+        entries.push(entry);
+      }
+    }
+    currentUrl = parsed.nextUrl && parsed.nextUrl !== currentUrl ? parsed.nextUrl : '';
+  }
+
+  return entries;
+}
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor;
+        cursor += 1;
+        results[idx] = await worker(items[idx], idx);
+      }
+    })
+  );
+
+  return results;
 }
 
 async function checkReleasesAtomUpdate(options = {}) {
@@ -345,76 +460,160 @@ async function fetchExpandedAssetsForTag(tagName, options = {}) {
 
 async function fetchLarpReleasesLive(options = {}) {
   const {
-    apiUrl = GITHUB_RELEASES_API,
+    tagsUrl = '',
+    maxTagPages = 5,
+    apiUrl = '',
     atomUrl = GITHUB_RELEASES_ATOM,
     expandedAssetsBaseUrl = `${GITHUB_RELEASES_PAGE}/expanded_assets`,
     atomEntries = null,
     signal
   } = options;
 
-  const [apiResult, feedEntries] = await Promise.all([
-    fetchLarpReleases({ apiUrl, signal }),
+  const useExplicitApiOnly = Boolean(apiUrl && !tagsUrl);
+  if (useExplicitApiOnly) {
+    const [apiSettled, feedEntries] = await Promise.all([
+      fetchLarpReleases({ apiUrl, signal }).then(
+        (data) => ({ ok: true, data }),
+        (err) => ({ ok: false, err })
+      ),
+      Array.isArray(atomEntries)
+        ? Promise.resolve(atomEntries)
+        : checkReleasesAtomUpdate({ atomUrl, signal }).then((r) => r.entries).catch(() => [])
+    ]);
+
+    const apiResult = apiSettled.ok
+      ? apiSettled.data
+      : {
+          fetchedAt: new Date().toISOString(),
+          releasesPageUrl: GITHUB_TAGS_PAGE,
+          categories: { nvidia: [], amd: [], 'intel-arc': [] }
+        };
+
+    if (!apiSettled.ok && (!Array.isArray(feedEntries) || feedEntries.length === 0)) {
+      throw apiSettled.err;
+    }
+
+    if (!Array.isArray(feedEntries) || feedEntries.length === 0) {
+      return apiResult;
+    }
+
+    const existingTags = new Set();
+    for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
+      for (const item of apiResult.categories[vendor] || []) {
+        existingTags.add(item.tagName);
+      }
+    }
+
+    const missingEntries = feedEntries
+      .slice(0, 8)
+      .filter((entry) => entry.tagName && !existingTags.has(entry.tagName) && !entry.tagName.toLowerCase().includes('linux'));
+
+    if (missingEntries.length > 0) {
+      const expandedResults = await Promise.allSettled(
+        missingEntries.map(async (entry) => ({
+          entry,
+          grouped: await fetchExpandedAssetsForTag(entry.tagName, { expandedAssetsBaseUrl, signal })
+        }))
+      );
+
+      const addedByVendor = { nvidia: [], amd: [], 'intel-arc': [] };
+      for (const settled of expandedResults) {
+        if (settled.status !== 'fulfilled') continue;
+        const { entry, grouped } = settled.value;
+        for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
+          const pack = grouped[vendor];
+          if (!pack.full && !pack.update) continue;
+          addedByVendor[vendor].push({
+            tagName: entry.tagName,
+            name: entry.name,
+            prerelease: Boolean(entry.prerelease),
+            publishedAt: entry.updated || pack.full?.publishedAt || pack.update?.publishedAt || '',
+            htmlUrl: entry.htmlUrl || GITHUB_TAGS_PAGE,
+            vendor,
+            vendorLabel: VENDOR_LABELS[vendor],
+            fullAsset: pack.full,
+            updateAsset: pack.update
+          });
+        }
+      }
+
+      for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
+        if (addedByVendor[vendor].length > 0) {
+          apiResult.categories[vendor] = [
+            ...addedByVendor[vendor],
+            ...(apiResult.categories[vendor] || [])
+          ];
+        }
+      }
+    }
+
+    return apiResult;
+  }
+
+  const effectiveTagsUrl = tagsUrl || GITHUB_TAGS_PAGE;
+  const [tagEntriesRes, feedEntries] = await Promise.all([
+    fetchTagEntriesFromTagsPage({ tagsUrl: effectiveTagsUrl, maxPages: maxTagPages, signal }).then(
+      (entries) => ({ ok: true, entries }),
+      (err) => ({ ok: false, err, entries: [] })
+    ),
     Array.isArray(atomEntries)
       ? Promise.resolve(atomEntries)
       : checkReleasesAtomUpdate({ atomUrl, signal }).then((r) => r.entries).catch(() => [])
   ]);
 
-  if (!Array.isArray(feedEntries) || feedEntries.length === 0) {
-    return apiResult;
+  if (!tagEntriesRes.ok && (!Array.isArray(feedEntries) || feedEntries.length === 0)) {
+    throw tagEntriesRes.err;
   }
 
-  const existingTags = new Set();
-  for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
-    for (const item of apiResult.categories[vendor] || []) {
-      existingTags.add(item.tagName);
-    }
+  const mergedEntries = [];
+  const seenTagNames = new Set();
+  for (const entry of [...(feedEntries || []), ...(tagEntriesRes.entries || [])]) {
+    if (!entry?.tagName || seenTagNames.has(entry.tagName)) continue;
+    seenTagNames.add(entry.tagName);
+    if (/(?:^|-)linux(?:-|$)/i.test(entry.tagName)) continue;
+    mergedEntries.push(entry);
   }
 
-  // Supplement releases that appeared in Atom (max-age=0) before api.github.com (s-maxage=60) refreshes
-  const missingEntries = feedEntries
-    .slice(0, 8)
-    .filter((entry) => entry.tagName && !existingTags.has(entry.tagName) && !entry.tagName.toLowerCase().includes('linux'));
-
-  if (missingEntries.length > 0) {
-    const expandedResults = await Promise.allSettled(
-      missingEntries.map(async (entry) => ({
-        entry,
-        grouped: await fetchExpandedAssetsForTag(entry.tagName, { expandedAssetsBaseUrl, signal })
-      }))
-    );
-
-    const addedByVendor = { nvidia: [], amd: [], 'intel-arc': [] };
-    for (const settled of expandedResults) {
-      if (settled.status !== 'fulfilled') continue;
-      const { entry, grouped } = settled.value;
-      for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
-        const pack = grouped[vendor];
-        if (!pack.full && !pack.update) continue;
-        addedByVendor[vendor].push({
-          tagName: entry.tagName,
-          name: entry.name,
-          prerelease: Boolean(entry.prerelease),
-          publishedAt: entry.updated,
-          htmlUrl: entry.htmlUrl || GITHUB_RELEASES_PAGE,
-          vendor,
-          vendorLabel: VENDOR_LABELS[vendor],
-          fullAsset: pack.full,
-          updateAsset: pack.update
-        });
-      }
+  const expandedList = await mapWithConcurrency(mergedEntries, 6, async (entry) => {
+    try {
+      const grouped = await fetchExpandedAssetsForTag(entry.tagName, { expandedAssetsBaseUrl, signal });
+      return { entry, grouped };
+    } catch {
+      return null;
     }
+  });
 
+  const categories = {
+    nvidia: [],
+    amd: [],
+    'intel-arc': []
+  };
+
+  for (const item of expandedList) {
+    if (!item) continue;
+    const { entry, grouped } = item;
     for (const vendor of ['nvidia', 'amd', 'intel-arc']) {
-      if (addedByVendor[vendor].length > 0) {
-        apiResult.categories[vendor] = [
-          ...addedByVendor[vendor],
-          ...(apiResult.categories[vendor] || [])
-        ];
-      }
+      const pack = grouped[vendor];
+      if (!pack.full && !pack.update) continue;
+      categories[vendor].push({
+        tagName: entry.tagName,
+        name: entry.name || `LarpCity ${entry.tagName}`,
+        prerelease: Boolean(entry.prerelease),
+        publishedAt: entry.updated || pack.full?.publishedAt || pack.update?.publishedAt || '',
+        htmlUrl: entry.htmlUrl || effectiveTagsUrl,
+        vendor,
+        vendorLabel: VENDOR_LABELS[vendor],
+        fullAsset: pack.full,
+        updateAsset: pack.update
+      });
     }
   }
 
-  return apiResult;
+  return {
+    fetchedAt: new Date().toISOString(),
+    releasesPageUrl: effectiveTagsUrl,
+    categories
+  };
 }
 
 async function downloadLarpReleaseAsset(assetUrl, destZipPath, options = {}) {
@@ -493,12 +692,14 @@ async function downloadLarpReleaseAsset(assetUrl, destZipPath, options = {}) {
 
 module.exports = {
   GITHUB_RELEASES_API,
+  GITHUB_TAGS_PAGE,
   GITHUB_RELEASES_PAGE,
   GITHUB_RELEASES_ATOM,
   VENDOR_LABELS,
   classifyAsset,
   parseReleasesPayload,
   parseReleasesAtom,
+  parseTagsPageHtml,
   parseExpandedAssetsHtml,
   checkReleasesAtomUpdate,
   fetchLarpReleases,

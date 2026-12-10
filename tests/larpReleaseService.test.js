@@ -9,6 +9,7 @@ const {
   classifyAsset,
   parseReleasesPayload,
   parseReleasesAtom,
+  parseTagsPageHtml,
   parseExpandedAssetsHtml,
   checkReleasesAtomUpdate,
   fetchLarpReleases,
@@ -24,6 +25,7 @@ test('classifyAsset categorizes Windows NVIDIA, AMD, and Intel Arc packages and 
   assert.deepEqual(classifyAsset('larp-v1.3.0-arc-rc.1-windows-arc-FULL.zip'), { vendor: 'intel-arc', packageType: 'full' });
   assert.deepEqual(classifyAsset('larp-v1.3.0-arc-rc.1-windows-arc-UPDATE.zip'), { vendor: 'intel-arc', packageType: 'update' });
 
+  assert.deepEqual(classifyAsset('larp-v1.3.1-rc.3-test1-windows-nvidia-UPDATE.zip'), { vendor: 'nvidia', packageType: 'update' });
   assert.equal(classifyAsset('larp-v1.3.0-linux-linux-FULL.zip'), null);
   assert.equal(classifyAsset('sha256.txt'), null);
 });
@@ -283,6 +285,89 @@ test('checkReleasesAtomUpdate uses ETag 304 and fetchLarpReleasesLive supplement
     assert.equal(live.categories.nvidia[0].tagName, 'v1.3.2');
     assert.equal(live.categories.nvidia[0].fullAsset.name, 'larp-v1.3.2-windows-FULL.zip');
     assert.equal(live.categories.nvidia[1].tagName, 'v1.3.0');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('fetchLarpReleasesLive aggregates paginated /tags HTML across NVIDIA, AMD, and Intel Arc without api.github.com', async () => {
+  let baseUrl = '';
+  const server = http.createServer((req, res) => {
+    if (req.url === '/larpcity/larp/tags') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`
+        <div class="Box-row">
+          <a href="/larpcity/larp/releases/tag/v1.3.1-rc.3">v1.3.1-rc.3</a>
+          <relative-time datetime="2026-12-09T19:49:01Z"></relative-time>
+        </div>
+        <div class="Box-row">
+          <a href="/larpcity/larp/releases/tag/v1.3.1-linux-rc.3">v1.3.1-linux-rc.3</a>
+        </div>
+        <a href="/larpcity/larp/tags?after=page2">Next</a>
+      `);
+      return;
+    }
+
+    if (req.url === '/larpcity/larp/tags?after=page2') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`
+        <div class="Box-row">
+          <a href="/larpcity/larp/releases/tag/v1.3.1-amd-rc.3">v1.3.1-amd-rc.3</a>
+          <relative-time datetime="2026-12-09T18:00:00Z"></relative-time>
+        </div>
+        <div class="Box-row">
+          <a href="/larpcity/larp/releases/tag/v1.3.0">v1.3.0</a>
+          <relative-time datetime="2026-12-08T12:00:00Z"></relative-time>
+        </div>
+      `);
+      return;
+    }
+
+    if (req.url === '/expanded/v1.3.1-rc.3') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<ul><li><a href="/larpcity/larp/releases/download/v1.3.1-rc.3/larp-v1.3.1-rc.3-windows-FULL.zip">f</a><span>127 MB</span></li></ul>`);
+      return;
+    }
+
+    if (req.url === '/expanded/v1.3.1-amd-rc.3') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<ul><li><a href="/larpcity/larp/releases/download/v1.3.1-amd-rc.3/larp-v1.3.1-amd-rc.3-windows-amd-FULL.zip">f</a><span>128 MB</span></li></ul>`);
+      return;
+    }
+
+    if (req.url === '/expanded/v1.3.0') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<ul>
+        <li><a href="/larpcity/larp/releases/download/v1.3.0/larp-v1.3.0-windows-FULL.zip">nv</a><span>126 MB</span></li>
+        <li><a href="/larpcity/larp/releases/download/v1.3.0/larp-v1.3.0-amd-windows-amd-FULL.zip">amd</a><span>127 MB</span></li>
+      </ul>`);
+      return;
+    }
+
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const parsedPage = parseTagsPageHtml('<div class="Box-row"><a href="/larpcity/larp/releases/tag/v1.3.0">v1.3.0</a></div><a href="/larpcity/larp/tags?after=abc">Next</a>');
+    assert.equal(parsedPage.entries[0].tagName, 'v1.3.0');
+    assert.equal(parsedPage.nextUrl, 'https://github.com/larpcity/larp/tags?after=abc');
+
+    const result = await fetchLarpReleasesLive({
+      tagsUrl: `${baseUrl}/larpcity/larp/tags`,
+      atomUrl: `${baseUrl}/missing.atom`,
+      expandedAssetsBaseUrl: `${baseUrl}/expanded`
+    });
+
+    assert.equal(result.categories.nvidia.length, 2);
+    assert.equal(result.categories.nvidia[0].tagName, 'v1.3.1-rc.3');
+    assert.equal(result.categories.nvidia[1].tagName, 'v1.3.0');
+    assert.equal(result.categories.amd.length, 2);
+    assert.equal(result.categories.amd[0].tagName, 'v1.3.1-amd-rc.3');
+    assert.equal(result.categories.amd[1].tagName, 'v1.3.0');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
