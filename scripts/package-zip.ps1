@@ -1,5 +1,6 @@
 ﻿param(
-  [string]$OutZip = ''
+  [string]$OutZip = '',
+  [switch]$SkipZip
 )
 
 $ErrorActionPreference = 'Stop'
@@ -149,6 +150,11 @@ $userGuide = @(
 ) -join "`r`n"
 $utf8Bom = New-Object System.Text.UTF8Encoding($true)
 [System.IO.File]::WriteAllText((Join-Path $stageDir 'วิธีใช้งาน.txt'), $userGuide, $utf8Bom)
+
+if ($SkipZip) {
+  Write-Host ("Prepared staging folder: {0}" -f $stageDir)
+  exit 0
+}
 
 # 8. Build final .zip archive
 New-Item -ItemType Directory -Path (Split-Path $OutZip -Parent) -Force | Out-Null
