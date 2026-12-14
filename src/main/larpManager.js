@@ -2,7 +2,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
-const { TITLE_ID, inspectTitleSaveDir, copySaveContainer } = require('./saveManager');
+const {
+  TITLE_ID,
+  isTitleFolderName,
+  findRawSavesContainerRoot,
+  inspectTitleSaveDir,
+  copySaveContainer
+} = require('./saveManager');
 
 function isFileSafe(filePath) {
   try {
@@ -439,23 +445,28 @@ function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
     throw new Error('โฟลเดอร์ต้นทางและปลายทางต้องไม่ใช่โฟลเดอร์เดียวกัน');
   }
 
-  // Allow user to select a save container folder (data\, BPAG-Saves\, or 7952987A) directly
+  // Allow user to select a save container folder (data\, BPAG-Saves\, 7952987A, 00007952987a GUID, or raw saves\)
   const directSaveCheck = inspectTitleSaveDir(rawResolved);
+  const rawSavesRoot = directSaveCheck.rawSavesDir || findRawSavesContainerRoot(rawResolved, 2);
   const baseLower = path.basename(rawResolved).toLowerCase();
   const isDirectSaveDir =
     baseLower === 'data' ||
     baseLower === 'bpag-saves' ||
+    baseLower === 'saves' ||
+    isTitleFolderName(path.basename(rawResolved)) ||
     path.basename(rawResolved).toUpperCase() === TITLE_ID ||
     directSaveCheck.hasSavesDir ||
-    directSaveCheck.hasStorageDir;
+    directSaveCheck.hasStorageDir ||
+    Boolean(rawSavesRoot);
 
   if (isDirectSaveDir && !isFileSafe(path.join(sourceLarp, 'bin', 'larp.exe'))) {
-    if (!directSaveCheck.hasSavesDir && !directSaveCheck.hasStorageDir) {
-      throw new Error(`ไม่พบโฟลเดอร์ saves\\ หรือ storage\\ ใน ${rawResolved}`);
+    if (!directSaveCheck.hasSavesDir && !directSaveCheck.hasStorageDir && !rawSavesRoot) {
+      throw new Error(`ไม่พบโฟลเดอร์ saves\\, storage\\ หรือไฟล์เซฟเกมใน ${rawResolved}`);
     }
-    copySaveContainer(rawResolved, path.join(targetLarp, 'data'));
+    const copiedInfo = copySaveContainer(rawResolved, path.join(targetLarp, 'data'), { replaceSaves: true });
     return {
-      copiedItems: ['data\\ (Saves + Storage)'],
+      copiedItems: [`data\\ (Saves ${copiedInfo.savesFileCount} ไฟล์${copiedInfo.storageFileCount ? `, Storage ${copiedInfo.storageFileCount} ไฟล์` : ''})`],
+      saveImportMode: true,
       larpInfo: inspectLarpRuntime(targetLarp)
     };
   }

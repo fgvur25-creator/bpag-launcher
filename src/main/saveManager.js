@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const TITLE_ID = '7952987A';
+const TITLE_GUID_REGEX = /^(?:0+-)*7952987a$/i;
 const GAME_SAVE_DIR_NAME = 'BPAG-Saves';
 const SAVE_SUBDIRS = ['saves', 'storage', 'temp'];
 
@@ -61,6 +62,79 @@ function getLatestMtimeMs(dirPath) {
   return latest;
 }
 
+function isTitleFolderName(name = '') {
+  return TITLE_GUID_REGEX.test(String(name || '').trim());
+}
+
+function isXGameSaveContainerDir(dirPath) {
+  if (!isDirSafe(dirPath)) return false;
+  if (isFileSafe(path.join(dirPath, 'manifest'))) return true;
+
+  try {
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (/^v\d+$/i.test(entry.name)) {
+        const verDir = path.join(dirPath, entry.name);
+        if (
+          isFileSafe(path.join(verDir, 'manifest')) ||
+          isFileSafe(path.join(verDir, '0')) ||
+          isFileSafe(path.join(verDir, '1'))
+        ) {
+          return true;
+        }
+      }
+    }
+    const base = path.basename(dirPath);
+    if (/^(?:Player|SARC\d+|SettingsProfileSettings)~[0-9a-f]+$/i.test(base) && countFilesRecursive(dirPath) > 0) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function isRawSavesContainerRoot(dirPath) {
+  if (!isDirSafe(dirPath)) return false;
+  if (
+    isFileSafe(path.join(dirPath, 'bin', 'larp.exe')) ||
+    isDirSafe(path.join(dirPath, 'saves')) ||
+    isDirSafe(path.join(dirPath, 'storage')) ||
+    isDirSafe(path.join(dirPath, TITLE_ID))
+  ) {
+    return false;
+  }
+
+  try {
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    return entries.some((entry) => entry.isDirectory() && isXGameSaveContainerDir(path.join(dirPath, entry.name)));
+  } catch {
+    return false;
+  }
+}
+
+function findRawSavesContainerRoot(rootPath, maxDepth = 2) {
+  if (!rootPath || !isDirSafe(rootPath)) return '';
+  const resolved = path.resolve(rootPath);
+  if (isRawSavesContainerRoot(resolved)) return resolved;
+  if (maxDepth <= 0) return '';
+
+  try {
+    const entries = fs.readdirSync(resolved, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const lower = entry.name.toLowerCase();
+      if (['bin', 'cache', 'logs', 'mods', 'mfg', 'node_modules', '.git'].includes(lower)) continue;
+      const found = findRawSavesContainerRoot(path.join(resolved, entry.name), maxDepth - 1);
+      if (found) return found;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 function resolveTitleDir(rootPath) {
   if (!rootPath) return '';
   const resolved = path.resolve(rootPath);
@@ -83,21 +157,29 @@ function inspectTitleSaveDir(rootPath) {
   const hasStorageDir = isDirSafe(storageDir);
   const savesFileCount = countFilesRecursive(savesDir);
   const storageFileCount = countFilesRecursive(storageDir);
-  const totalSaveFiles = savesFileCount + storageFileCount;
+  const rawSavesDir = (!hasSavesDir && !hasStorageDir) ? findRawSavesContainerRoot(rootPath, 2) : '';
+  const rawSavesFileCount = rawSavesDir ? countFilesRecursive(rawSavesDir) : 0;
+  const totalSaveFiles = savesFileCount + storageFileCount + rawSavesFileCount;
 
   return {
     titleDir,
     savesDir,
     storageDir,
+    rawSavesDir,
+    rawSavesFileCount,
     hasSavesDir,
     hasStorageDir,
     hasSettingsIni: isFileSafe(settingsIni),
     savesFileCount,
     storageFileCount,
     totalSaveFiles,
-    hasSaves: savesFileCount > 0,
-    validSaveContainer: savesFileCount > 0 && (hasStorageDir || storageFileCount > 0),
-    latestMtimeMs: Math.max(getLatestMtimeMs(savesDir), getLatestMtimeMs(storageDir))
+    hasSaves: savesFileCount > 0 || rawSavesFileCount > 0,
+    validSaveContainer: (savesFileCount > 0 && (hasStorageDir || storageFileCount > 0)) || rawSavesFileCount > 0,
+    latestMtimeMs: Math.max(
+      getLatestMtimeMs(savesDir),
+      getLatestMtimeMs(storageDir),
+      getLatestMtimeMs(rawSavesDir)
+    )
   };
 }
 
@@ -115,24 +197,51 @@ function copyTree(srcDir, destDir) {
   }
 }
 
-function copySaveContainer(srcRoot, destRoot) {
-  const srcTitle = resolveTitleDir(srcRoot);
+function copySaveContainer(srcRoot, destRoot, options = {}) {
+  const { replaceSaves = false } = options;
+  const srcResolved = path.resolve(srcRoot);
+  const srcTitle = resolveTitleDir(srcResolved);
   const destTitle = resolveTitleDir(destRoot);
+  const destSaves = path.join(destTitle, 'saves');
 
   fs.mkdirSync(destTitle, { recursive: true });
+
+  const rawSavesDir = (!isDirSafe(path.join(srcTitle, 'saves')) && !isDirSafe(path.join(srcTitle, 'storage')))
+    ? findRawSavesContainerRoot(srcResolved, 2)
+    : '';
+
+  if (rawSavesDir) {
+    if (path.resolve(rawSavesDir).toLowerCase() !== path.resolve(destSaves).toLowerCase()) {
+      if (replaceSaves && countFilesRecursive(rawSavesDir) > 0 && isDirSafe(destSaves)) {
+        fs.rmSync(destSaves, { recursive: true, force: true });
+      }
+      copyTree(rawSavesDir, destSaves);
+    }
+    fs.mkdirSync(path.join(destTitle, 'storage'), { recursive: true });
+    fs.mkdirSync(path.join(destTitle, 'temp'), { recursive: true });
+    return inspectTitleSaveDir(destTitle);
+  }
+
   for (const sub of ['saves', 'storage']) {
     const srcSub = path.join(srcTitle, sub);
+    const destSub = path.join(destTitle, sub);
     if (isDirSafe(srcSub)) {
-      copyTree(srcSub, path.join(destTitle, sub));
+      if (path.resolve(srcSub).toLowerCase() !== path.resolve(destSub).toLowerCase()) {
+        if (replaceSaves && sub === 'saves' && countFilesRecursive(srcSub) > 0 && isDirSafe(destSub)) {
+          fs.rmSync(destSub, { recursive: true, force: true });
+        }
+        copyTree(srcSub, destSub);
+      }
     } else {
-      fs.mkdirSync(path.join(destTitle, sub), { recursive: true });
+      fs.mkdirSync(destSub, { recursive: true });
     }
   }
   fs.mkdirSync(path.join(destTitle, 'temp'), { recursive: true });
 
   const srcSettings = path.join(srcTitle, 'settings.ini');
-  if (isFileSafe(srcSettings)) {
-    fs.copyFileSync(srcSettings, path.join(destTitle, 'settings.ini'));
+  const destSettings = path.join(destTitle, 'settings.ini');
+  if (isFileSafe(srcSettings) && path.resolve(srcSettings).toLowerCase() !== path.resolve(destSettings).toLowerCase()) {
+    fs.copyFileSync(srcSettings, destSettings);
   }
 
   return inspectTitleSaveDir(destTitle);
@@ -216,7 +325,7 @@ function pickNewestSaveSource(rootDirs = []) {
   return pool[0];
 }
 
-function mirrorSaveContainer(sourceDataDir, destRoots = []) {
+function mirrorSaveContainer(sourceDataDir, destRoots = [], options = {}) {
   if (!sourceDataDir) return [];
   const sourceResolved = path.resolve(sourceDataDir);
   const sourceKey = sourceResolved.toLowerCase();
@@ -231,7 +340,7 @@ function mirrorSaveContainer(sourceDataDir, destRoots = []) {
     seen.add(destKey);
 
     try {
-      copySaveContainer(sourceResolved, destResolved);
+      copySaveContainer(sourceResolved, destResolved, options);
       synced.push(destResolved);
     } catch {
       // Non-fatal if a secondary mirror target is unavailable or read-only
@@ -239,6 +348,58 @@ function mirrorSaveContainer(sourceDataDir, destRoots = []) {
   }
 
   return synced;
+}
+
+function importSaveSourceToAllLocations(srcPath, {
+  vaultDataDir = '',
+  gameDir = '',
+  executablePath = '',
+  larpDir = '',
+  backupDir = ''
+} = {}) {
+  const vaultRoot = vaultDataDir ? path.resolve(vaultDataDir) : '';
+  const gameSaveDataDir = resolveGameSaveDataDir({ gameDir, executablePath });
+  const larpDataDir = larpDir ? path.join(path.resolve(larpDir), 'data') : '';
+  const backupLatestDir = backupDir ? path.join(path.resolve(backupDir), 'latest') : '';
+
+  const gameWritable = gameSaveDataDir ? testDirWritable(path.join(gameSaveDataDir, TITLE_ID)) : false;
+  const vaultWritable = vaultRoot ? testDirWritable(path.join(vaultRoot, TITLE_ID)) : false;
+  const larpWritable = larpDataDir ? testDirWritable(path.join(larpDataDir, TITLE_ID)) : false;
+
+  const activeDataDir = (gameSaveDataDir && gameWritable)
+    ? gameSaveDataDir
+    : (vaultRoot && vaultWritable ? vaultRoot : (larpWritable ? larpDataDir : (vaultRoot || gameSaveDataDir || larpDataDir)));
+
+  let preImportBackupDir = '';
+  const existingSource = pickNewestSaveSource([activeDataDir, vaultRoot, gameSaveDataDir, larpDataDir]);
+  if (existingSource && backupDir) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    preImportBackupDir = path.join(path.resolve(backupDir), `before-import-${stamp}`);
+    try {
+      copySaveContainer(existingSource.rootDir, preImportBackupDir);
+    } catch {
+      preImportBackupDir = '';
+    }
+  }
+
+  const importedInfo = copySaveContainer(srcPath, activeDataDir, { replaceSaves: true });
+  const mirroredTargets = mirrorSaveContainer(
+    activeDataDir,
+    [vaultRoot, gameSaveDataDir, backupLatestDir, larpDataDir],
+    { replaceSaves: true }
+  );
+
+  return {
+    activeDataDir,
+    gameSaveDataDir,
+    vaultDataDir: vaultRoot,
+    larpDataDir,
+    backupLatestDir,
+    preImportBackupDir,
+    mirroredTargets,
+    savesFileCount: importedInfo.savesFileCount,
+    storageFileCount: importedInfo.storageFileCount
+  };
 }
 
 function preparePersistentSaves({
@@ -375,12 +536,16 @@ function syncSavesAfterExit({
 module.exports = {
   TITLE_ID,
   GAME_SAVE_DIR_NAME,
+  isTitleFolderName,
+  isXGameSaveContainerDir,
+  findRawSavesContainerRoot,
   countFilesRecursive,
   resolveTitleDir,
   resolveGameDir,
   resolveGameSaveDataDir,
   inspectTitleSaveDir,
   copySaveContainer,
+  importSaveSourceToAllLocations,
   findLegacySaveSources,
   preparePersistentSaves,
   detectSaveErrorsInLog,

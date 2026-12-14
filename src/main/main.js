@@ -37,6 +37,7 @@ const { createOrUpdateWindowsShortcuts } = require('./shortcutManager');
 const { createDiscordRpcClient } = require('./discordRpc');
 const {
   resolveGameSaveDataDir,
+  importSaveSourceToAllLocations,
   preparePersistentSaves,
   syncSavesAfterExit
 } = require('./saveManager');
@@ -924,7 +925,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('larp:importOldFolder', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'เลือกโฟลเดอร์ Larp เก่า หรือโฟลเดอร์เซฟ (data / 7952987A)',
+      title: 'เลือกโฟลเดอร์ Larp เก่า หรือโฟลเดอร์เซฟ (data / 7952987A / 00007952987a)',
       defaultPath: app.getPath('downloads'),
       properties: ['openDirectory']
     });
@@ -951,7 +952,15 @@ function registerIpcHandlers() {
         ...currentConfig,
         ...nextPatch
       }, defaultInstallDir, defaultLarpDir);
-      if (persistentSaveDir) {
+      if (imported.saveImportMode || fs.existsSync(path.join(targetDir, 'data'))) {
+        const synced = importSaveSourceToAllLocations(path.join(targetDir, 'data'), {
+          vaultDataDir: persistentSaveDir,
+          executablePath: currentConfig.executablePath,
+          larpDir: targetDir,
+          backupDir: saveBackupDir
+        });
+        appendLog('info', `ซิงก์เซฟที่นำเข้าไปทุกตำแหน่งของ BPAG แล้ว (${synced.savesFileCount} ไฟล์)`);
+      } else if (persistentSaveDir) {
         syncConfiguredSaveLocations(currentConfig);
       }
       appendLog('info', `นำเข้าข้อมูล Larp สำเร็จ: ${imported.copiedItems.join(', ') || 'ไม่มีรายการเพิ่มเติม'}`);

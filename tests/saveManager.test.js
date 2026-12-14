@@ -8,6 +8,7 @@ const {
   TITLE_ID,
   GAME_SAVE_DIR_NAME,
   inspectTitleSaveDir,
+  importSaveSourceToAllLocations,
   preparePersistentSaves,
   syncSavesAfterExit
 } = require('../src/main/saveManager');
@@ -190,6 +191,83 @@ test('preparePersistentSaves uses <gameDir>\\BPAG-Saves\\7952987A alongside %APP
       executablePath: gameExe
     });
     assert.equal(spec.env.LARP_DATA_DIR, expectedGameSaveRoot);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('importFromOldLarpFolder and importSaveSourceToAllLocations accept nested 00007952987a XGameSave containers', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpag-xgs-save-'));
+  const outerGuidDir = path.join(tempDir, 'Downloads', '00000000-0000-0000-0000-00007952987a');
+  const innerGuidDir = path.join(outerGuidDir, '00000000-0000-0000-0000-00007952987a');
+  const playerVerDir = path.join(innerGuidDir, 'Player~333dc56ddffd8ea0', 'v24');
+  const sarcVerDir = path.join(innerGuidDir, 'SARC0000~f3a9b4e1a0576c96', 'v3');
+  const targetLarp = path.join(tempDir, 'Launcher', 'resources', 'Larp');
+  const gameDir = path.join(tempDir, 'GTA6.Xbox');
+  const gameExe = path.join(gameDir, 'game_scarlett_master.exe');
+  const vaultDataDir = path.join(tempDir, 'AppData', 'BPAG Launcher', 'game-saves');
+  const backupDir = path.join(tempDir, 'AppData', 'BPAG Launcher', 'game-saves-backup');
+
+  fs.mkdirSync(playerVerDir, { recursive: true });
+  fs.mkdirSync(sarcVerDir, { recursive: true });
+  fs.writeFileSync(path.join(playerVerDir, '0'), 'ASAV_PLAYER');
+  fs.writeFileSync(path.join(playerVerDir, '1'), 'HEADER_PLAYER');
+  fs.writeFileSync(path.join(playerVerDir, 'manifest'), 'PLAYER_MANIFEST');
+  fs.writeFileSync(path.join(sarcVerDir, '0'), 'ASAV_SLOT0');
+  fs.writeFileSync(path.join(sarcVerDir, '1'), 'HEADER_SLOT0');
+  fs.writeFileSync(path.join(sarcVerDir, 'manifest'), 'SARC_MANIFEST');
+
+  // Give downloaded files an older timestamp to ensure explicit import is NOT overwritten by newer empty/old saves
+  const olderDate = new Date('2026-12-04T10:00:00Z');
+  for (const dir of [playerVerDir, sarcVerDir]) {
+    for (const f of ['0', '1', 'manifest']) {
+      fs.utimesSync(path.join(dir, f), olderDate, olderDate);
+    }
+  }
+
+  fs.mkdirSync(path.join(targetLarp, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'larp.exe'), 'MZ');
+  fs.mkdirSync(gameDir, { recursive: true });
+  fs.writeFileSync(gameExe, 'MZ');
+
+  // Pre-existing newer save in vault should be backed up and replaced by imported save
+  fs.mkdirSync(path.join(vaultDataDir, TITLE_ID, 'saves', 'OldSlot~0001', 'v1'), { recursive: true });
+  fs.writeFileSync(path.join(vaultDataDir, TITLE_ID, 'saves', 'OldSlot~0001', 'v1', '0'), 'OLD_SLOT');
+
+  try {
+    // 1. Selecting outer 00000000-0000-0000-0000-00007952987a folder works
+    const res = importFromOldLarpFolder(outerGuidDir, targetLarp);
+    assert.equal(res.saveImportMode, true);
+    const larpInfo = inspectTitleSaveDir(path.join(targetLarp, 'data'));
+    assert.equal(larpInfo.savesFileCount, 6);
+    assert.equal(
+      fs.readFileSync(path.join(targetLarp, 'data', TITLE_ID, 'saves', 'Player~333dc56ddffd8ea0', 'v24', '0'), 'utf8'),
+      'ASAV_PLAYER'
+    );
+
+    // 2. Sync across game BPAG-Saves, AppData vault, backup, and Larp data\ without reverting to OLD_SLOT
+    const synced = importSaveSourceToAllLocations(path.join(targetLarp, 'data'), {
+      vaultDataDir,
+      executablePath: gameExe,
+      larpDir: targetLarp,
+      backupDir
+    });
+    assert.equal(synced.savesFileCount, 6);
+    assert.ok(synced.preImportBackupDir);
+    assert.equal(fs.existsSync(path.join(gameDir, GAME_SAVE_DIR_NAME, TITLE_ID, 'saves', 'OldSlot~0001')), false);
+    assert.equal(
+      fs.readFileSync(path.join(gameDir, GAME_SAVE_DIR_NAME, TITLE_ID, 'saves', 'SARC0000~f3a9b4e1a0576c96', 'v3', '0'), 'utf8'),
+      'ASAV_SLOT0'
+    );
+
+    // 3. Subsequent preparePersistentSaves keeps the imported saves
+    const prep = preparePersistentSaves({
+      vaultDataDir,
+      executablePath: gameExe,
+      larpDir: targetLarp,
+      backupDir
+    });
+    assert.equal(prep.savesFileCount, 6);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
