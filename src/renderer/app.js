@@ -1,5 +1,5 @@
 const state = {
-  appVersion: '1.3.1',
+  appVersion: '1.3.2',
   config: null,
   exeInfo: null,
   larpInfo: null,
@@ -290,7 +290,7 @@ function renderReleaseList() {
   if (!container) return;
 
   if (!state.releasesData) {
-    container.innerHTML = '<div class="release-empty">กำลังโหลดรายการเวอร์ชันจาก GitHub...</div>';
+    container.innerHTML = '<div class="release-empty">กำลังโหลดรายการเวอร์ชันจาก git.larpcity.xyz...</div>';
     return;
   }
 
@@ -440,7 +440,7 @@ function applyLiveReleasesUpdate(payload) {
       state.hasUnseenNewRelease = true;
       updateNavLarpBadge();
     }
-    showToast(`พบเวอร์ชันใหม่บน GitHub: ${addedTags.join(', ')} (อัปเดตรายการแล้ว)`, 'success');
+    showToast(`พบเวอร์ชัน LarpCity ใหม่: ${addedTags.join(', ')} (อัปเดตรายการแล้ว)`, 'success');
   }
 
   updateLiveSyncUi({ syncing: false, checkedAt: payload.checkedAt || new Date().toISOString() });
@@ -450,7 +450,7 @@ function applyLiveReleasesUpdate(payload) {
 async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow = false } = {}) {
   const container = el('releaseListContainer');
   if (container && !state.releasesData) {
-    container.innerHTML = '<div class="release-empty">กำลังดึงรายการเวอร์ชันจาก GitHub...</div>';
+    container.innerHTML = '<div class="release-empty">กำลังดึงรายการเวอร์ชันจาก git.larpcity.xyz...</div>';
   }
   updateLiveSyncUi({ syncing: true });
 
@@ -459,7 +459,7 @@ async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow
     updateLiveSyncUi({ syncing: false });
     if (!silent) showToast(`ดึงรายการไม่สำเร็จ: ${res.error}`, 'error');
     if (container && !state.releasesData) {
-      container.innerHTML = `<div class="release-empty">โหลดข้อมูลจาก GitHub ไม่สำเร็จ: ${res.error}</div>`;
+      container.innerHTML = `<div class="release-empty">โหลดข้อมูล LarpCity ไม่สำเร็จ: ${res.error}</div>`;
     }
     return;
   }
@@ -470,10 +470,10 @@ async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow
       state.newlyDiscoveredTags.add(tag);
     }
     if (!silent) {
-      showToast(`พบเวอร์ชันใหม่บน GitHub: ${res.newTags.join(', ')}`, 'success');
+      showToast(`พบเวอร์ชัน LarpCity ใหม่: ${res.newTags.join(', ')}`, 'success');
     }
   } else if (force && !silent) {
-    showToast('อัปเดตรายการจาก GitHub แล้ว (เป็นข้อมูลล่าสุด)', 'info');
+    showToast('อัปเดตรายการจาก git.larpcity.xyz แล้ว (เป็นข้อมูลล่าสุด)', 'info');
   }
 
   updateLiveSyncUi({ syncing: false, checkedAt: res.checkedAt || new Date().toISOString() });
@@ -625,7 +625,7 @@ function renderAll() {
   if (!cfg) return;
 
   const larpVer = state.larpInfo?.shortVersion || 'Built-in';
-  const rawAppVer = String(state.appVersion || '1.3.1').trim();
+  const rawAppVer = String(state.appVersion || '1.3.2').trim();
   const launcherVer = rawAppVer.startsWith('v') ? rawAppVer : `v${rawAppVer}`;
   el('titlebarGameName').textContent = cfg.gameName || 'BPAG Launcher';
   el('titlebarVersionPill').textContent = launcherVer;

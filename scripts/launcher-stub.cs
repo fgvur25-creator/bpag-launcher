@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BPAG Launcher")]
 [assembly: AssemblyProduct("BPAG Launcher")]
 [assembly: AssemblyDescription("BPAG Launcher - Built-in LarpCity Game Launcher")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyFileVersion("1.3.2.0")]
 
 internal static class Program
 {

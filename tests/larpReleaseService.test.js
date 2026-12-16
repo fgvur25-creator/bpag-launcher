@@ -354,7 +354,7 @@ test('fetchLarpReleasesLive aggregates paginated /tags HTML across NVIDIA, AMD, 
   try {
     const parsedPage = parseTagsPageHtml('<div class="Box-row"><a href="/larpcity/larp/releases/tag/v1.3.0">v1.3.0</a></div><a href="/larpcity/larp/tags?after=abc">Next</a>');
     assert.equal(parsedPage.entries[0].tagName, 'v1.3.0');
-    assert.equal(parsedPage.nextUrl, 'https://github.com/larpcity/larp/tags?after=abc');
+    assert.equal(parsedPage.nextUrl, 'https://git.larpcity.xyz/larpcity/larp/tags?after=abc');
 
     const result = await fetchLarpReleasesLive({
       tagsUrl: `${baseUrl}/larpcity/larp/tags`,
@@ -368,6 +368,62 @@ test('fetchLarpReleasesLive aggregates paginated /tags HTML across NVIDIA, AMD, 
     assert.equal(result.categories.amd.length, 2);
     assert.equal(result.categories.amd[0].tagName, 'v1.3.1-amd-rc.3');
     assert.equal(result.categories.amd[1].tagName, 'v1.3.0');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('parseTagsPageHtml supports Forgejo ?page=N pagination and If-Modified-Since on releases.atom', async () => {
+  const forgejoHtml = `
+    <table>
+      <tr>
+        <td><a href="/larpcity/larp/releases/tag/v1.4-rc.1">v1.4-rc.1</a><time-since datetime="2026-12-14T05:22:51Z"></time-since></td>
+      </tr>
+      <tr>
+        <td><a href="/larpcity/larp/releases/tag/v1.3.1">v1.3.1</a><relative-time datetime="2026-12-12T00:00:00Z"></relative-time></td>
+      </tr>
+    </table>
+    <a href="/larpcity/larp/tags?page=2&amp;q=">2</a>
+    <a href="/larpcity/larp/tags?page=3&amp;q=">3</a>
+  `;
+  const p1 = parseTagsPageHtml(forgejoHtml, 'https://git.larpcity.xyz', 'https://git.larpcity.xyz/larpcity/larp/tags');
+  assert.equal(p1.entries.length, 2);
+  assert.equal(p1.entries[0].tagName, 'v1.4-rc.1');
+  assert.equal(p1.entries[1].tagName, 'v1.3.1');
+  assert.equal(p1.entries[1].prerelease, false);
+  assert.equal(p1.nextUrl, 'https://git.larpcity.xyz/larpcity/larp/tags?page=2&q=');
+
+  const p2 = parseTagsPageHtml(forgejoHtml, 'https://git.larpcity.xyz', 'https://git.larpcity.xyz/larpcity/larp/tags?page=2&q=');
+  assert.equal(p2.nextUrl, 'https://git.larpcity.xyz/larpcity/larp/tags?page=3&q=');
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/releases.atom') {
+      if (req.headers['if-modified-since'] === 'Wed, 16 Dec 2026 08:57:53 GMT') {
+        res.writeHead(304, { 'Last-Modified': 'Wed, 16 Dec 2026 08:57:53 GMT' });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/atom+xml',
+        'Last-Modified': 'Wed, 16 Dec 2026 08:57:53 GMT'
+      });
+      res.end('<feed xmlns="http://www.w3.org/2005/Atom"><entry><link href="https://git.larpcity.xyz/larpcity/larp/releases/tag/v1.4-rc.1"/><title>LarpCity v1.4-rc.1</title><updated>2026-12-14T05:22:51Z</updated></entry></feed>');
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const first = await checkReleasesAtomUpdate({ atomUrl: `${baseUrl}/releases.atom` });
+    assert.equal(first.notModified, false);
+    assert.equal(first.lastModified, 'Wed, 16 Dec 2026 08:57:53 GMT');
+    const second = await checkReleasesAtomUpdate({
+      atomUrl: `${baseUrl}/releases.atom`,
+      lastModified: first.lastModified
+    });
+    assert.equal(second.notModified, true);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

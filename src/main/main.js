@@ -69,6 +69,7 @@ const releaseWatcherState = {
   timer: null,
   followUpTimers: [],
   lastAtomEtag: '',
+  lastAtomModified: '',
   lastAtomSignature: '',
   lastApiSyncAt: 0,
   lastCheckedAt: 0,
@@ -840,7 +841,7 @@ function registerIpcHandlers() {
     const checkNow = Boolean(opts?.checkNow);
     try {
       if (!latestReleasesData || forceFull) {
-        appendLog('info', 'กำลังดึงรายการเวอร์ชัน LarpCity จาก GitHub Releases...');
+        appendLog('info', 'กำลังดึงรายการเวอร์ชัน LarpCity จาก git.larpcity.xyz...');
       }
       const result = await syncReleasesLive({
         forceFull,
@@ -848,7 +849,7 @@ function registerIpcHandlers() {
       });
       return { ok: true, data: result.data, newTags: result.newTags || [], checkedAt: result.checkedAt };
     } catch (err) {
-      appendLog('error', `ดึงรายการจาก GitHub ไม่สำเร็จ: ${err.message}`);
+      appendLog('error', `ดึงรายการจาก git.larpcity.xyz ไม่สำเร็จ: ${err.message}`);
       return { ok: false, error: err.message };
     }
   });
@@ -1127,11 +1128,13 @@ async function runReleaseSync({ forceFull = false, source = 'auto' } = {}) {
 
   try {
     const atomRes = await checkReleasesAtomUpdate({
-      etag: forceFull ? '' : releaseWatcherState.lastAtomEtag
+      etag: forceFull ? '' : releaseWatcherState.lastAtomEtag,
+      lastModified: forceFull ? '' : releaseWatcherState.lastAtomModified
     });
     if (!atomRes.notModified) {
       atomEntries = atomRes.entries;
       if (atomRes.etag) releaseWatcherState.lastAtomEtag = atomRes.etag;
+      if (atomRes.lastModified) releaseWatcherState.lastAtomModified = atomRes.lastModified;
       if (atomRes.signature && atomRes.signature !== releaseWatcherState.lastAtomSignature) {
         atomChanged = releaseWatcherState.lastAtomSignature !== '';
         releaseWatcherState.lastAtomSignature = atomRes.signature;
@@ -1192,7 +1195,7 @@ async function runReleaseSync({ forceFull = false, source = 'auto' } = {}) {
 
   if (changed || newTags.length > 0 || updatedTags.length > 0) {
     if (newTags.length > 0) {
-      appendLog('info', `พบเวอร์ชัน LarpCity ใหม่บน GitHub: ${newTags.join(', ')}`);
+      appendLog('info', `พบเวอร์ชัน LarpCity ใหม่บน git.larpcity.xyz: ${newTags.join(', ')}`);
       scheduleFollowUpReleaseChecks();
     } else if (updatedTags.length > 0) {
       appendLog('info', `อัปเดตไฟล์แพ็กเกจเพิ่มเติมสำหรับเวอร์ชัน: ${updatedTags.join(', ')}`);
