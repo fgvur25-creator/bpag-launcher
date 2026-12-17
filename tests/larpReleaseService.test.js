@@ -26,6 +26,8 @@ test('classifyAsset categorizes Windows NVIDIA, AMD, and Intel Arc packages and 
   assert.deepEqual(classifyAsset('larp-v1.3.0-arc-rc.1-windows-arc-UPDATE.zip'), { vendor: 'intel-arc', packageType: 'update' });
 
   assert.deepEqual(classifyAsset('larp-v1.3.1-rc.3-test1-windows-nvidia-UPDATE.zip'), { vendor: 'nvidia', packageType: 'update' });
+  assert.deepEqual(classifyAsset('vodka-win64.zip'), { vendor: 'nvidia', packageType: 'full' });
+  assert.equal(classifyAsset('vodka-linux-x86_64.tar.gz'), null);
   assert.equal(classifyAsset('larp-v1.3.0-linux-linux-FULL.zip'), null);
   assert.equal(classifyAsset('sha256.txt'), null);
 });
@@ -352,9 +354,9 @@ test('fetchLarpReleasesLive aggregates paginated /tags HTML across NVIDIA, AMD, 
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    const parsedPage = parseTagsPageHtml('<div class="Box-row"><a href="/larpcity/larp/releases/tag/v1.3.0">v1.3.0</a></div><a href="/larpcity/larp/tags?after=abc">Next</a>');
-    assert.equal(parsedPage.entries[0].tagName, 'v1.3.0');
-    assert.equal(parsedPage.nextUrl, 'https://git.larpcity.xyz/larpcity/larp/tags?after=abc');
+    const parsedPage = parseTagsPageHtml('<div class="Box-row"><a href="/skuza-oss/vodka/releases/tag/v0.7.7">v0.7.7</a></div><a href="/skuza-oss/vodka/tags?after=abc">Next</a>');
+    assert.equal(parsedPage.entries[0].tagName, 'v0.7.7');
+    assert.equal(parsedPage.nextUrl, 'https://github.com/skuza-oss/vodka/tags?after=abc');
 
     const result = await fetchLarpReleasesLive({
       tagsUrl: `${baseUrl}/larpcity/larp/tags`,

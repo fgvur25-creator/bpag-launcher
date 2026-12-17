@@ -155,10 +155,13 @@ test('larpManager importLarpZip extracts real zip while preserving user saves an
   fs.writeFileSync(path.join(srcLarp, 'bin', 'larp.exe'), 'NEW_EXE');
   fs.writeFileSync(path.join(srcLarp, 'BUILD.txt'), 'LarpCity v1.3.0 - Windows NVIDIA (FULL)\n');
 
-  fs.mkdirSync(path.join(targetLarp, 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'mods'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins'), { recursive: true });
   fs.mkdirSync(path.join(targetLarp, 'data'), { recursive: true });
   fs.writeFileSync(path.join(targetLarp, 'bin', 'larp.exe'), 'OLD_EXE');
   fs.writeFileSync(path.join(targetLarp, 'bin', 'old-vendor.dll'), 'OLD_DLL');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'mods', 'ThaiHost.dll'), 'THAI_HOST');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins', 'gta6_thai.dll'), 'THAI_PLUGIN');
   fs.writeFileSync(path.join(targetLarp, 'data', 'save.dat'), 'MY_SAVE');
 
   execFileSync(
@@ -181,6 +184,8 @@ test('larpManager importLarpZip extracts real zip while preserving user saves an
     assert.equal(info.detectedVendor, 'nvidia');
     assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'larp.exe'), 'utf8'), 'NEW_EXE');
     assert.equal(fs.existsSync(path.join(targetLarp, 'bin', 'old-vendor.dll')), false);
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'mods', 'ThaiHost.dll'), 'utf8'), 'THAI_HOST');
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins', 'gta6_thai.dll'), 'utf8'), 'THAI_PLUGIN');
     assert.equal(fs.readFileSync(path.join(targetLarp, 'data', 'save.dat'), 'utf8'), 'MY_SAVE');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -245,6 +250,60 @@ test('runNvProfile triggers elevated runner automatically on -137 error and hand
     });
     assert.equal(resCanceled.ok, false);
     assert.equal(resCanceled.canceled, true);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('larpManager supports VODKA runtime updates while preserving DLSS, saves, and Thai mod', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vodka-zip-'));
+  const srcRoot = path.join(tempDir, 'vodka-src');
+  const zipPath = path.join(tempDir, 'vodka-win64.zip');
+  const targetLarp = path.join(tempDir, 'target', 'Larp');
+
+  fs.mkdirSync(path.join(srcRoot, 'shader-replace'), { recursive: true });
+  fs.writeFileSync(path.join(srcRoot, 'vodka.exe'), 'VODKA_077');
+  fs.writeFileSync(path.join(srcRoot, 'vodka-launcher.exe'), 'SHOULD_SKIP');
+  fs.writeFileSync(path.join(srcRoot, 'shader-replace', 'new.dxil'), 'NEW_SHADER');
+
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'dlss'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'mods'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'bin', 'shader-replace'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarp, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'vodka.exe'), 'VODKA_075');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'dlss', 'nvngx_dlss.dll'), 'DLSS');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'mods', 'ThaiHost.dll'), 'THAI_HOST');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins', 'gta6_thai.dll'), 'THAI_DLL');
+  fs.writeFileSync(path.join(targetLarp, 'bin', 'shader-replace', 'retired.dxil'), 'OLD_SHADER');
+  fs.writeFileSync(path.join(targetLarp, 'data', 'save.dat'), 'MY_SAVE');
+
+  execFileSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory($env:VZ_SRC, $env:VZ_OUT)'
+    ],
+    {
+      windowsHide: true,
+      env: { ...process.env, VZ_SRC: srcRoot, VZ_OUT: zipPath }
+    }
+  );
+
+  try {
+    const info = await importLarpZip(zipPath, targetLarp, { tagName: 'v0.7.7' });
+    assert.equal(info.hasLarpExe, true);
+    assert.equal(info.runtimeKind, 'vodka');
+    assert.equal(info.shortVersion, 'v0.7.7');
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'vodka.exe'), 'utf8'), 'VODKA_077');
+    assert.equal(fs.existsSync(path.join(targetLarp, 'bin', 'vodka-launcher.exe')), false);
+    assert.equal(fs.existsSync(path.join(targetLarp, 'bin', 'shader-replace', 'new.dxil')), true);
+    assert.equal(fs.existsSync(path.join(targetLarp, 'bin', 'shader-replace', 'retired.dxil')), false);
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'dlss', 'nvngx_dlss.dll'), 'utf8'), 'DLSS');
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'mods', 'ThaiHost.dll'), 'utf8'), 'THAI_HOST');
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'bin', 'menyooStuff', 'plugins', 'gta6_thai.dll'), 'utf8'), 'THAI_DLL');
+    assert.equal(fs.readFileSync(path.join(targetLarp, 'data', 'save.dat'), 'utf8'), 'MY_SAVE');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

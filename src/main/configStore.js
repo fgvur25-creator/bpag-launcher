@@ -7,16 +7,35 @@ const DISPLAY_MODES = ['fullscreen', 'borderless', 'windowed'];
 const ENGINE_PRESETS = ['larp', 'generic', 'unity', 'unreal', 'godot', 'java', 'custom-only'];
 const ON_LAUNCH_ACTIONS = ['keep', 'minimize', 'close'];
 const LARP_CONSOLES = ['series-s', 'series-x'];
-const LARP_FRAME_RATES = ['30', '40', '60'];
+const LARP_FRAME_RATES = ['20', '30', '40', '60'];
 const LARP_LANGS = ['auto', 'en', 'de', 'fr', 'es', 'pl', 'pt-BR', 'ru', 'tr', 'zh-CN', 'zh-TW'];
 const LARP_DISPLAY_MODES = ['auto', 'borderless', 'windowed'];
-const LARP_RESOLUTIONS = ['auto', '3840x2160', '3440x1440', '2560x1440', '1920x1080', '1664x936', '1280x720'];
+const LARP_RESOLUTIONS = ['auto', '3840x2400', '3840x2160', '3440x1440', '2560x1600', '2560x1440', '1920x1080', '1664x936', '1280x720'];
 const LARP_STRETCH_MODES = ['auto', '1', '0'];
 const LARP_EXPOSURE_VALUES = ['auto', '-1.0', '-0.5', '0.0', '+0.5', '+1.0', '+1.5', '+2.0'];
 const LARP_UPSCALERS = ['auto', 'dlss', 'fsr', 'off'];
-const LARP_UPSCALER_SCALES = ['auto', '1', '0.77', '0.667', '0.58', '0.5', '0.333'];
+const LARP_UPSCALER_SCALES = [
+  'auto',
+  'native', 'ultra quality', 'quality', 'balanced', 'performance', 'ultra performance',
+  '1', '0.77', '0.667', '0.58', '0.5', '0.333'
+];
 const LARP_SHARPENINGS = ['auto', '0', '0.3', '0.5', '0.7', '0.9'];
 const LARP_FRAME_GENS = ['auto', 'off', '2x', '3x', '4x'];
+const VODKA_FRAME_GENERATORS = ['auto', 'dlss', 'fsr'];
+const VODKA_DLSS_PRESETS = ['auto', 'k', 'j', 'm', 'e'];
+const VODKA_REFLEX_MODES = ['auto', 'off', 'on', 'boost'];
+const VODKA_RR_MODES = ['auto', 'off', 'on'];
+const VODKA_NR_MODES = ['auto', 'off', 'on'];
+const VODKA_NR_SCALES = ['auto', '100%', '75%', '50%', '25%'];
+const VODKA_FRAME_WARP_MODES = ['auto', 'off', 'on'];
+const VODKA_FRAME_WARP_REACHES = ['auto', '1.0', '1.5', '1.9', '2.5', '3.0', '4.0'];
+const VODKA_TEXTURE_DETAILS = ['auto', 'full', '1 level down', '2 levels down'];
+const VODKA_DRAW_SCALES = ['auto', '50%', '70%', '80%', '90%', '100%', '125%', '150%'];
+const VODKA_DENSITY_SCALES = ['auto', '0%', '25%', '50%', '75%', '100%', '125%', '150%'];
+const VODKA_SUBRENDER_WORKERS = ['auto', '2', '4', '6', '8', '12', '16'];
+const VODKA_MIP_BIASES = ['auto', '-1.0', '-0.5', '0', '0.5', '1.0'];
+const VODKA_DS_STRENGTHS = ['strong', 'medium', 'weak', 'off'];
+const VODKA_DS_LIGHTBARS = ['dynamic', 'off'];
 
 function getSystemSpecs() {
   const totalRamMb = Math.max(1024, Math.floor(os.totalmem() / (1024 * 1024)));
@@ -36,7 +55,7 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
 
   return {
     gameName: 'BPAG Launcher',
-    gameSubtitle: 'LarpCity v1.3.0-rc.1 • Built-in Runtime',
+    gameSubtitle: 'VODKA v0.7.5 • Built-in Runtime',
     executablePath: '',
     installDir: defaultInstallDir,
     resolution: {
@@ -70,6 +89,30 @@ function getDefaultConfig(defaultInstallDir = '', defaultLarpDir = '') {
     larpSharpening: 'auto',
     larpFrameGen: 'auto',
     larpPerfOverlay: false,
+    vodkaFrameGenerator: 'auto',
+    vodkaDlssPreset: 'auto',
+    vodkaReflex: 'auto',
+    vodkaRayReconstruction: 'auto',
+    vodkaNeuralRendering: 'auto',
+    vodkaNeuralRenderingScale: 'auto',
+    vodkaFrameWarp: 'auto',
+    vodkaFrameWarpReach: 'auto',
+    vodkaTextureDetail: 'auto',
+    vodkaDrawScale: 'auto',
+    vodkaCrowdDensity: 'auto',
+    vodkaTrafficDensity: 'auto',
+    vodkaSubrenderWorkers: 'auto',
+    vodkaMipBias: 'auto',
+    vodkaUltrawide: false,
+    vodkaAllowTearing: true,
+    vodkaVsync: false,
+    vodkaLazyPipelines: false,
+    vodkaWeatherFix: false,
+    vodkaDisableDof: false,
+    vodkaUnlockPacks: false,
+    vodkaDsHaptics: true,
+    vodkaDsTriggerStrength: 'strong',
+    vodkaDsLightbar: 'dynamic',
     autoLaunchAfterLarp: false,
     lastInstalledLarp: null,
     shortcutRegisteredExe: '',
@@ -171,6 +214,30 @@ function sanitizeConfig(rawConfig, defaultInstallDir = '', defaultLarpDir = '') 
     larpSharpening: LARP_SHARPENINGS.includes(String(raw.larpSharpening)) ? String(raw.larpSharpening) : defaults.larpSharpening,
     larpFrameGen: LARP_FRAME_GENS.includes(String(raw.larpFrameGen)) ? String(raw.larpFrameGen) : defaults.larpFrameGen,
     larpPerfOverlay: typeof raw.larpPerfOverlay === 'boolean' ? raw.larpPerfOverlay : defaults.larpPerfOverlay,
+    vodkaFrameGenerator: VODKA_FRAME_GENERATORS.includes(raw.vodkaFrameGenerator) ? raw.vodkaFrameGenerator : defaults.vodkaFrameGenerator,
+    vodkaDlssPreset: VODKA_DLSS_PRESETS.includes(raw.vodkaDlssPreset) ? raw.vodkaDlssPreset : defaults.vodkaDlssPreset,
+    vodkaReflex: VODKA_REFLEX_MODES.includes(raw.vodkaReflex) ? raw.vodkaReflex : defaults.vodkaReflex,
+    vodkaRayReconstruction: VODKA_RR_MODES.includes(raw.vodkaRayReconstruction) ? raw.vodkaRayReconstruction : defaults.vodkaRayReconstruction,
+    vodkaNeuralRendering: VODKA_NR_MODES.includes(raw.vodkaNeuralRendering) ? raw.vodkaNeuralRendering : defaults.vodkaNeuralRendering,
+    vodkaNeuralRenderingScale: VODKA_NR_SCALES.includes(raw.vodkaNeuralRenderingScale) ? raw.vodkaNeuralRenderingScale : defaults.vodkaNeuralRenderingScale,
+    vodkaFrameWarp: VODKA_FRAME_WARP_MODES.includes(raw.vodkaFrameWarp) ? raw.vodkaFrameWarp : defaults.vodkaFrameWarp,
+    vodkaFrameWarpReach: VODKA_FRAME_WARP_REACHES.includes(String(raw.vodkaFrameWarpReach)) ? String(raw.vodkaFrameWarpReach) : defaults.vodkaFrameWarpReach,
+    vodkaTextureDetail: VODKA_TEXTURE_DETAILS.includes(raw.vodkaTextureDetail) ? raw.vodkaTextureDetail : defaults.vodkaTextureDetail,
+    vodkaDrawScale: VODKA_DRAW_SCALES.includes(raw.vodkaDrawScale) ? raw.vodkaDrawScale : defaults.vodkaDrawScale,
+    vodkaCrowdDensity: VODKA_DENSITY_SCALES.includes(raw.vodkaCrowdDensity) ? raw.vodkaCrowdDensity : defaults.vodkaCrowdDensity,
+    vodkaTrafficDensity: VODKA_DENSITY_SCALES.includes(raw.vodkaTrafficDensity) ? raw.vodkaTrafficDensity : defaults.vodkaTrafficDensity,
+    vodkaSubrenderWorkers: VODKA_SUBRENDER_WORKERS.includes(String(raw.vodkaSubrenderWorkers)) ? String(raw.vodkaSubrenderWorkers) : defaults.vodkaSubrenderWorkers,
+    vodkaMipBias: VODKA_MIP_BIASES.includes(String(raw.vodkaMipBias)) ? String(raw.vodkaMipBias) : defaults.vodkaMipBias,
+    vodkaUltrawide: typeof raw.vodkaUltrawide === 'boolean' ? raw.vodkaUltrawide : defaults.vodkaUltrawide,
+    vodkaAllowTearing: typeof raw.vodkaAllowTearing === 'boolean' ? raw.vodkaAllowTearing : defaults.vodkaAllowTearing,
+    vodkaVsync: typeof raw.vodkaVsync === 'boolean' ? raw.vodkaVsync : defaults.vodkaVsync,
+    vodkaLazyPipelines: typeof raw.vodkaLazyPipelines === 'boolean' ? raw.vodkaLazyPipelines : defaults.vodkaLazyPipelines,
+    vodkaWeatherFix: typeof raw.vodkaWeatherFix === 'boolean' ? raw.vodkaWeatherFix : defaults.vodkaWeatherFix,
+    vodkaDisableDof: typeof raw.vodkaDisableDof === 'boolean' ? raw.vodkaDisableDof : defaults.vodkaDisableDof,
+    vodkaUnlockPacks: typeof raw.vodkaUnlockPacks === 'boolean' ? raw.vodkaUnlockPacks : defaults.vodkaUnlockPacks,
+    vodkaDsHaptics: typeof raw.vodkaDsHaptics === 'boolean' ? raw.vodkaDsHaptics : defaults.vodkaDsHaptics,
+    vodkaDsTriggerStrength: VODKA_DS_STRENGTHS.includes(raw.vodkaDsTriggerStrength) ? raw.vodkaDsTriggerStrength : defaults.vodkaDsTriggerStrength,
+    vodkaDsLightbar: VODKA_DS_LIGHTBARS.includes(raw.vodkaDsLightbar) ? raw.vodkaDsLightbar : defaults.vodkaDsLightbar,
     autoLaunchAfterLarp: typeof raw.autoLaunchAfterLarp === 'boolean' ? raw.autoLaunchAfterLarp : defaults.autoLaunchAfterLarp,
     lastInstalledLarp: sanitizeLastInstalledLarp(raw.lastInstalledLarp),
     shortcutRegisteredExe: typeof raw.shortcutRegisteredExe === 'string' ? raw.shortcutRegisteredExe.trim() : '',

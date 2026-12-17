@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { normalizeLarpDir } = require('./larpManager');
+const { normalizeLarpDir, resolveRuntimeExe } = require('./larpManager');
 
 /**
  * Splits a command-line argument string into tokens while respecting
@@ -152,18 +152,14 @@ function buildLarpLaunchSpec(config, options = {}) {
 
   const larpDirRaw = typeof config?.larpDir === 'string' ? config.larpDir.trim() : '';
   const larpDir = larpDirRaw ? normalizeLarpDir(larpDirRaw) : '';
-  const larpExePath = larpDir ? path.join(larpDir, 'bin', 'larp.exe') : '';
+  const runtime = larpDir ? resolveRuntimeExe(larpDir) : { exePath: '', exeName: 'vodka.exe', runtimeKind: 'vodka', exists: false };
+  const larpExePath = runtime.exePath;
+  const isVodka = runtime.runtimeKind === 'vodka';
 
   if (!larpDir) {
-    errors.push('ยังไม่ได้ระบุตำแหน่งโฟลเดอร์ Larp (bin\\larp.exe)');
-  } else if (!skipFsCheck) {
-    try {
-      if (!fs.statSync(larpExePath).isFile()) {
-        errors.push(`ไม่พบไฟล์ bin\\larp.exe ใน ${larpDir}`);
-      }
-    } catch {
-      errors.push(`ไม่พบไฟล์ bin\\larp.exe ใน ${larpDir}`);
-    }
+    errors.push('ยังไม่ได้ระบุตำแหน่งโฟลเดอร์ VODKA / Larp (bin\\vodka.exe)');
+  } else if (!skipFsCheck && !runtime.exists) {
+    errors.push(`ไม่พบไฟล์ bin\\vodka.exe หรือ bin\\larp.exe ใน ${larpDir}`);
   }
 
   const gameExeRaw = typeof config?.executablePath === 'string' ? config.executablePath.trim() : '';
@@ -183,7 +179,7 @@ function buildLarpLaunchSpec(config, options = {}) {
 
   const args = ['run', gameExePath || '<game_scarlett_master.exe>', '--execute'];
 
-  if (config?.larpLang && config.larpLang !== 'auto') {
+  if (!isVodka && config?.larpLang && config.larpLang !== 'auto') {
     args.push('--lang', String(config.larpLang));
   }
   if (config?.larpConsole !== 'series-x') {
@@ -209,22 +205,48 @@ function buildLarpLaunchSpec(config, options = {}) {
   const dataDir = typeof config?.larpDataDir === 'string' && config.larpDataDir.trim()
     ? path.resolve(config.larpDataDir.trim())
     : (larpDir ? path.join(larpDir, 'data') : '');
-  const env = {
-    LARP_CACHE_DIR: larpDir ? path.join(larpDir, 'cache') : '',
-    LARP_DATA_DIR: dataDir,
-    LARP_FRAME_RATE: String(config?.larpFrameRate || '60'),
-    LARP_DLSS_PATH: binDir ? path.join(binDir, 'dlss') : '',
-    LARP_FSR_PATH: binDir ? path.join(binDir, 'fsr') : '',
-    LARP_DS_TRIGGERS: config?.larpDsTriggers !== false ? '1' : '0',
-    LARP_PROMPTS: 'auto',
-    LARP_TRAINER: config?.larpTrainer !== false ? '1' : '0'
-  };
+  const env = isVodka
+    ? {
+        LARP_LOG: 'info',
+        LARP_CACHE_DIR: larpDir ? path.join(larpDir, 'cache') : '',
+        LARP_DATA_DIR: dataDir,
+        LARP_FRAME_RATE: String(config?.larpFrameRate || '60'),
+        LARP_DLSS_PATH: binDir ? path.join(binDir, 'dlss') : '',
+        LARP_FSR_PATH: binDir ? path.join(binDir, 'fsr') : '',
+        LARP_RT: 'hardware',
+        LARP_SUBRENDER_WORKERS: (config?.vodkaSubrenderWorkers && config.vodkaSubrenderWorkers !== 'auto')
+          ? String(config.vodkaSubrenderWorkers)
+          : '8',
+        LARP_LAZY_PIPELINES: config?.vodkaLazyPipelines ? '1' : '0',
+        LARP_PERF_OVERLAY: config?.larpPerfOverlay ? '1' : '0',
+        LARP_ULTRAWIDE: config?.vodkaUltrawide ? '1' : '0'
+      }
+    : {
+        LARP_CACHE_DIR: larpDir ? path.join(larpDir, 'cache') : '',
+        LARP_DATA_DIR: dataDir,
+        LARP_FRAME_RATE: String(config?.larpFrameRate || '60'),
+        LARP_DLSS_PATH: binDir ? path.join(binDir, 'dlss') : '',
+        LARP_FSR_PATH: binDir ? path.join(binDir, 'fsr') : '',
+        LARP_DS_TRIGGERS: config?.larpDsTriggers !== false ? '1' : '0',
+        LARP_PROMPTS: 'auto',
+        LARP_TRAINER: config?.larpTrainer !== false ? '1' : '0'
+      };
+
+  if (isVodka && binDir) {
+    const shaderReplaceDir = path.join(binDir, 'shader-replace');
+    const xessDir = path.join(binDir, 'xess');
+    const streamlineDir = path.join(binDir, 'streamline');
+    const dlssInt8Dir = path.join(binDir, 'dlss-int8');
+    const bindingsIni = path.join(binDir, 'bindings.ini');
+    if (skipFsCheck || fs.existsSync(shaderReplaceDir)) env.LARP_SHADER_REPLACE = shaderReplaceDir;
+    if (fs.existsSync(xessDir)) env.LARP_XESS_PATH = xessDir;
+    if (fs.existsSync(streamlineDir)) env.LARP_STREAMLINE_DIR = streamlineDir;
+    if (fs.existsSync(dlssInt8Dir)) env.LARP_DLSS_INT8_DIR = dlssInt8Dir;
+    if (fs.existsSync(bindingsIni)) env.LARP_MNK_BINDINGS = bindingsIni;
+  }
 
   if (gameExePath) {
     env.LARP_GAME_DIR = path.dirname(gameExePath);
-  }
-  if (config?.larpMfgUnlocker) {
-    env.LARP_MFG_UNLOCKER = '1';
   }
   if (config?.larpHdr) {
     env.LARP_HDR = '1';
@@ -234,12 +256,6 @@ function buildLarpLaunchSpec(config, options = {}) {
   }
   if (config?.larpResolution && config.larpResolution !== 'auto') {
     env.LARP_RESOLUTION = String(config.larpResolution);
-  }
-  if (config?.larpStretch && config.larpStretch !== 'auto') {
-    env.LARP_STRETCH = String(config.larpStretch);
-  }
-  if (config?.larpExposure && config.larpExposure !== 'auto') {
-    env.LARP_EXPOSURE = String(config.larpExposure);
   }
   if (config?.larpUpscaler && config.larpUpscaler !== 'auto') {
     env.LARP_UPSCALER = String(config.larpUpscaler);
@@ -253,8 +269,78 @@ function buildLarpLaunchSpec(config, options = {}) {
   if (config?.larpFrameGen && config.larpFrameGen !== 'auto') {
     env.LARP_FRAME_GENERATION = String(config.larpFrameGen);
   }
-  if (config?.larpPerfOverlay) {
-    env.LARP_PERF_OVERLAY = '1';
+
+  if (isVodka) {
+    if (config?.vodkaFrameGenerator && config.vodkaFrameGenerator !== 'auto') {
+      env.LARP_FRAME_GENERATOR = String(config.vodkaFrameGenerator);
+    }
+    if (config?.vodkaDlssPreset && config.vodkaDlssPreset !== 'auto') {
+      env.LARP_DLSS_PRESET = String(config.vodkaDlssPreset);
+    }
+    if (config?.vodkaReflex && config.vodkaReflex !== 'auto') {
+      env.LARP_REFLEX = String(config.vodkaReflex);
+    }
+    if (config?.vodkaRayReconstruction && config.vodkaRayReconstruction !== 'auto') {
+      env.LARP_RR = String(config.vodkaRayReconstruction);
+    }
+    if (config?.vodkaFrameWarpReach && config.vodkaFrameWarpReach !== 'auto') {
+      env.LARP_FRAME_WARP_MAX_DEG = String(config.vodkaFrameWarpReach);
+    }
+    if (config?.vodkaTextureDetail && config.vodkaTextureDetail !== 'auto') {
+      env.LARP_TEXTURE_DETAIL = String(config.vodkaTextureDetail);
+    }
+    if (config?.vodkaDrawScale && config.vodkaDrawScale !== 'auto') {
+      env.LARP_DRAW_SCALE = String(config.vodkaDrawScale);
+    }
+    if (config?.vodkaCrowdDensity && config.vodkaCrowdDensity !== 'auto') {
+      env.LARP_CROWD_DENSITY = String(config.vodkaCrowdDensity);
+    }
+    if (config?.vodkaTrafficDensity && config.vodkaTrafficDensity !== 'auto') {
+      env.LARP_TRAFFIC_DENSITY = String(config.vodkaTrafficDensity);
+    }
+    if (config?.vodkaMipBias && config.vodkaMipBias !== 'auto') {
+      env.LARP_MIP_BIAS = String(config.vodkaMipBias);
+    }
+    if (config?.vodkaAllowTearing === false) {
+      env.LARP_NO_TEARING = '1';
+    }
+    if (config?.vodkaVsync) {
+      env.LARP_VSYNC = '1';
+    }
+    if (config?.vodkaWeatherFix) {
+      env.LARP_WEATHER_FIX = '1';
+    }
+    if (config?.vodkaDisableDof) {
+      env.LARP_DEPTH_OF_FIELD = 'off';
+    }
+    if (config?.vodkaUnlockPacks) {
+      env.LARP_OWNED = '9PN4LLBR8RCH,9PLVSSH8849X';
+    }
+    if (config?.larpDsTriggers === false) {
+      env.LARP_DS_TRIGGERS = '0';
+    }
+    if (config?.vodkaDsHaptics === false) {
+      env.LARP_DS_HAPTICS = '0';
+    }
+    if (config?.vodkaDsTriggerStrength && ['strong', 'medium', 'weak', 'off'].includes(config.vodkaDsTriggerStrength)) {
+      env.LARP_DS_TRIGGER_STRENGTH = config.vodkaDsTriggerStrength;
+    }
+    if (config?.vodkaDsLightbar && config.vodkaDsLightbar !== 'dynamic') {
+      env.LARP_DS_LIGHTBAR = config.vodkaDsLightbar;
+    }
+  } else {
+    if (config?.larpMfgUnlocker) {
+      env.LARP_MFG_UNLOCKER = '1';
+    }
+    if (config?.larpStretch && config.larpStretch !== 'auto') {
+      env.LARP_STRETCH = String(config.larpStretch);
+    }
+    if (config?.larpExposure && config.larpExposure !== 'auto') {
+      env.LARP_EXPOSURE = String(config.larpExposure);
+    }
+    if (config?.larpPerfOverlay) {
+      env.LARP_PERF_OVERLAY = '1';
+    }
   }
 
   return {

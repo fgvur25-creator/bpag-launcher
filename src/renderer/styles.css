@@ -931,7 +931,7 @@ body {
 
 .vendor-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   padding: 4px;
   border-radius: var(--radius-md);
@@ -1556,6 +1556,62 @@ select:focus {
   border-radius: var(--radius-sm);
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
+}
+
+.segmented-control.two-cols {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.seg-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.status-badge-btn {
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+
+.status-badge-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+.thai-mod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.thai-mod-meta-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+}
+
+.thai-mod-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.thai-mod-meta-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  min-width: 150px;
+}
+
+.thai-mod-meta-val {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .seg-btn {

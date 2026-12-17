@@ -164,14 +164,31 @@ function detectVendorFromBuildLine(buildVersionLine) {
   return '';
 }
 
+function resolveRuntimeExe(larpDir) {
+  if (!larpDir) {
+    return { exePath: '', exeName: 'vodka.exe', runtimeKind: 'vodka', exists: false };
+  }
+  const resolved = path.resolve(String(larpDir));
+  const vodkaPath = path.join(resolved, 'bin', 'vodka.exe');
+  if (isFileSafe(vodkaPath)) {
+    return { exePath: vodkaPath, exeName: 'vodka.exe', runtimeKind: 'vodka', exists: true };
+  }
+  const larpPath = path.join(resolved, 'bin', 'larp.exe');
+  if (isFileSafe(larpPath)) {
+    return { exePath: larpPath, exeName: 'larp.exe', runtimeKind: 'larp', exists: true };
+  }
+  return { exePath: vodkaPath, exeName: 'vodka.exe', runtimeKind: 'vodka', exists: false };
+}
+
 function normalizeLarpDir(inputPath) {
   if (!inputPath || typeof inputPath !== 'string' || !inputPath.trim()) {
     return '';
   }
 
   const resolved = path.resolve(inputPath.trim());
+  const baseLower = path.basename(resolved).toLowerCase();
 
-  if (isFileSafe(resolved) && path.basename(resolved).toLowerCase() === 'larp.exe') {
+  if (isFileSafe(resolved) && (baseLower === 'vodka.exe' || baseLower === 'larp.exe')) {
     const parent = path.dirname(resolved);
     if (path.basename(parent).toLowerCase() === 'bin') {
       return path.dirname(parent);
@@ -179,14 +196,16 @@ function normalizeLarpDir(inputPath) {
     return parent;
   }
 
-  if (isFileSafe(path.join(resolved, 'bin', 'larp.exe'))) {
+  if (isFileSafe(path.join(resolved, 'bin', 'vodka.exe')) || isFileSafe(path.join(resolved, 'bin', 'larp.exe'))) {
     return resolved;
   }
 
-  if (path.basename(resolved).toLowerCase() === 'bin') {
+  if (baseLower === 'bin') {
     const parent = path.dirname(resolved);
     if (
+      isFileSafe(path.join(resolved, 'vodka.exe')) ||
       isFileSafe(path.join(resolved, 'larp.exe')) ||
+      isFileSafe(path.join(resolved, 'vodka-version.txt')) ||
       isFileSafe(path.join(parent, 'BUILD.txt')) ||
       isFileSafe(path.join(parent, 'options.ini'))
     ) {
@@ -196,6 +215,7 @@ function normalizeLarpDir(inputPath) {
 
   const nestedLarp = path.join(resolved, 'Larp');
   if (
+    isFileSafe(path.join(nestedLarp, 'bin', 'vodka.exe')) ||
     isFileSafe(path.join(nestedLarp, 'bin', 'larp.exe')) ||
     isFileSafe(path.join(nestedLarp, 'BUILD.txt'))
   ) {
@@ -216,14 +236,29 @@ function countFilesShallow(dirPath) {
 
 function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
   const resolvedLarpDir = normalizeLarpDir(larpDir);
-  const larpExePath = resolvedLarpDir ? path.join(resolvedLarpDir, 'bin', 'larp.exe') : '';
+  const runtime = resolveRuntimeExe(resolvedLarpDir);
+  const larpExePath = runtime.exePath;
+  const hasLarpExe = runtime.exists;
+  const runtimeKind = runtime.runtimeKind;
+  const runtimeExeName = runtime.exeName;
+  const hasVodkaExe = Boolean(resolvedLarpDir && isFileSafe(path.join(resolvedLarpDir, 'bin', 'vodka.exe')));
+  const vodkaVersionPath = resolvedLarpDir ? path.join(resolvedLarpDir, 'bin', 'vodka-version.txt') : '';
   const buildTxtPath = resolvedLarpDir ? path.join(resolvedLarpDir, 'BUILD.txt') : '';
 
-  const hasLarpExe = Boolean(larpExePath && isFileSafe(larpExePath));
   const hasBuildTxt = Boolean(buildTxtPath && isFileSafe(buildTxtPath));
-  const buildVersionLine = hasBuildTxt ? readFirstLine(buildTxtPath) : '';
-  const shortVersion = extractShortVersion(buildVersionLine);
-  const detectedVendor = detectVendorFromBuildLine(buildVersionLine);
+  const rawVodkaVer = vodkaVersionPath && isFileSafe(vodkaVersionPath) ? readFirstLine(vodkaVersionPath) : '';
+  const rawBuildLine = hasBuildTxt ? readFirstLine(buildTxtPath) : '';
+
+  let shortVersion = '';
+  let buildVersionLine = rawBuildLine;
+  if (hasVodkaExe && rawVodkaVer) {
+    const cleanVer = rawVodkaVer.replace(/^v/i, '');
+    shortVersion = `v${cleanVer}`;
+    buildVersionLine = `VODKA v${cleanVer} - Windows x64`;
+  } else {
+    shortVersion = extractShortVersion(rawBuildLine);
+  }
+  const detectedVendor = hasVodkaExe ? 'nvidia' : detectVendorFromBuildLine(buildVersionLine);
   const gameDirFromTxt = readLarpGameDirTxt(resolvedLarpDir);
 
   const resolvedGameExe = executablePath ? path.resolve(executablePath) : '';
@@ -233,6 +268,10 @@ function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
 
   const hasDlss = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'dlss')));
   const hasFsr = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'fsr')));
+  const hasXess = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'xess')));
+  const hasStreamline = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'streamline')));
+  const hasMfg = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'bin', 'mfg')));
+  const hasBindingsIni = Boolean(resolvedLarpDir && isFileSafe(path.join(resolvedLarpDir, 'bin', 'bindings.ini')));
   const hasOptionsIni = Boolean(resolvedLarpDir && isFileSafe(path.join(resolvedLarpDir, 'options.ini')));
   const hasCache = Boolean(resolvedLarpDir && isDirSafe(path.join(resolvedLarpDir, 'cache')));
   const localDataDir = resolvedLarpDir ? path.join(resolvedLarpDir, 'data') : '';
@@ -249,6 +288,9 @@ function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
     larpDir: resolvedLarpDir,
     larpExePath,
     hasLarpExe,
+    hasVodkaExe,
+    runtimeKind,
+    runtimeExeName,
     hasBuildTxt,
     buildVersionLine,
     shortVersion,
@@ -260,6 +302,10 @@ function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
     isScarlettMaster,
     hasDlss,
     hasFsr,
+    hasXess,
+    hasStreamline,
+    hasMfg,
+    hasBindingsIni,
     hasOptionsIni,
     hasCache,
     hasData,
@@ -278,7 +324,7 @@ function inspectLarpRuntime(larpDir, executablePath = '', activeDataDir = '') {
 function syncLarpConfigFiles(larpDir, config) {
   if (!larpDir) return;
   const resolvedLarpDir = path.resolve(larpDir);
-  if (!isFileSafe(path.join(resolvedLarpDir, 'bin', 'larp.exe'))) {
+  if (!resolveRuntimeExe(resolvedLarpDir).exists) {
     return;
   }
 
@@ -291,15 +337,15 @@ function syncLarpConfigFiles(larpDir, config) {
     fs.writeFileSync(path.join(resolvedLarpDir, 'game-dir.txt'), `${gameDir}\r\n`, 'utf8');
   }
 
-  const frameRate = ['30', '40', '60'].includes(String(config?.larpFrameRate))
+  const frameRate = ['20', '30', '40', '60'].includes(String(config?.larpFrameRate))
     ? String(config.larpFrameRate)
     : '60';
   const rawBudget = String(config?.larpStreamBudget || 'default').trim().toLowerCase();
   const streamBudget = /^[1-9][0-9]{0,6}$/.test(rawBudget) ? rawBudget : 'default';
 
   const optionsContent = [
-    '; Managed by BPAG Launcher (and read by series-x.cmd / series-s.cmd)',
-    '; Frame-rate cap: 30, 40, or 60',
+    '; Managed by BPAG Launcher (VODKA Runtime)',
+    '; Frame-rate cap: 20, 30, 40, or 60',
     `frame_rate = ${frameRate}`,
     '; Stream budget in MB (default or a positive integer such as 2000)',
     `stream_budget = ${streamBudget}`,
@@ -310,28 +356,41 @@ function syncLarpConfigFiles(larpDir, config) {
   ensureControlsIni(resolvedLarpDir);
 
   const envBridgeLines = [
-    '# Managed by BPAG Launcher - passed to bin\\larp.exe at launch',
+    '# Managed by BPAG Launcher - passed to bin\\vodka.exe at launch',
     `LARP_FRAME_RATE=${frameRate}`,
     `LARP_STREAM_BUDGET=${streamBudget}`
   ];
   const optionalPairs = [
     ['LARP_DISPLAY_MODE', config?.larpDisplayMode],
     ['LARP_RESOLUTION', config?.larpResolution],
-    ['LARP_STRETCH', config?.larpStretch],
-    ['LARP_EXPOSURE', config?.larpExposure],
     ['LARP_UPSCALER', config?.larpUpscaler],
     ['LARP_UPSCALER_SCALE', config?.larpUpscalerScale],
+    ['LARP_DLSS_PRESET', config?.vodkaDlssPreset],
     ['LARP_SHARPENING', config?.larpSharpening],
-    ['LARP_FRAME_GENERATION', config?.larpFrameGen]
+    ['LARP_FRAME_GENERATION', config?.larpFrameGen],
+    ['LARP_FRAME_GENERATOR', config?.vodkaFrameGenerator],
+    ['LARP_REFLEX', config?.vodkaReflex],
+    ['LARP_RR', config?.vodkaRayReconstruction],
+    ['LARP_TEXTURE_DETAIL', config?.vodkaTextureDetail],
+    ['LARP_DRAW_SCALE', config?.vodkaDrawScale],
+    ['LARP_CROWD_DENSITY', config?.vodkaCrowdDensity],
+    ['LARP_TRAFFIC_DENSITY', config?.vodkaTrafficDensity],
+    ['LARP_SUBRENDER_WORKERS', config?.vodkaSubrenderWorkers],
+    ['LARP_MIP_BIAS', config?.vodkaMipBias]
   ];
   for (const [key, val] of optionalPairs) {
     if (val && val !== 'auto') {
       envBridgeLines.push(`${key}=${val}`);
     }
   }
-  if (config?.larpPerfOverlay) {
-    envBridgeLines.push('LARP_PERF_OVERLAY=1');
-  }
+  if (config?.larpPerfOverlay) envBridgeLines.push('LARP_PERF_OVERLAY=1');
+  if (config?.vodkaUltrawide) envBridgeLines.push('LARP_ULTRAWIDE=1');
+  if (config?.vodkaAllowTearing === false) envBridgeLines.push('LARP_NO_TEARING=1');
+  if (config?.vodkaVsync) envBridgeLines.push('LARP_VSYNC=1');
+  if (config?.vodkaLazyPipelines) envBridgeLines.push('LARP_LAZY_PIPELINES=1');
+  if (config?.vodkaWeatherFix) envBridgeLines.push('LARP_WEATHER_FIX=1');
+  if (config?.vodkaDisableDof) envBridgeLines.push('LARP_DEPTH_OF_FIELD=off');
+  if (config?.vodkaUnlockPacks) envBridgeLines.push('LARP_OWNED=9PN4LLBR8RCH,9PLVSSH8849X');
   fs.writeFileSync(path.join(resolvedLarpDir, 'bpag-display.env'), `${envBridgeLines.join('\r\n')}\r\n`, 'utf8');
 }
 
@@ -364,8 +423,81 @@ function copyTree(srcDir, destDir, skipTopLevelNames = new Set()) {
   }
 }
 
+function findVodkaSourceRoot(extractDir) {
+  const candidates = [
+    extractDir,
+    path.join(extractDir, 'bin'),
+    path.join(extractDir, 'Larp', 'bin')
+  ];
+  for (const c of candidates) {
+    if (isFileSafe(path.join(c, 'vodka.exe'))) return c;
+  }
+  try {
+    const entries = fs.readdirSync(extractDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const sub = path.join(extractDir, entry.name);
+      if (isFileSafe(path.join(sub, 'vodka.exe'))) return sub;
+      if (isFileSafe(path.join(sub, 'bin', 'vodka.exe'))) return path.join(sub, 'bin');
+    }
+  } catch {
+    // Ignore unreadable dirs
+  }
+  return '';
+}
+
+function applyVodkaReleaseDir(vodkaSrcRoot, targetLarpDir, { tagName = '', zipName = '' } = {}) {
+  const targetBinDir = path.join(targetLarpDir, 'bin');
+  fs.mkdirSync(targetBinDir, { recursive: true });
+  fs.mkdirSync(path.join(targetLarpDir, 'data'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarpDir, 'cache'), { recursive: true });
+  fs.mkdirSync(path.join(targetLarpDir, 'logs'), { recursive: true });
+
+  // Copy allowed top-level Vodka runtime files (skip vodka-launcher.exe; never touch dlss/fsr/xess/mods/menyooStuff)
+  const allowedFiles = ['vodka.exe', 'LICENSE', 'README.md', 'CHANGELOG.md'];
+  for (const fname of allowedFiles) {
+    const src = path.join(vodkaSrcRoot, fname);
+    if (isFileSafe(src)) {
+      fs.copyFileSync(src, path.join(targetBinDir, fname));
+    }
+  }
+
+  // Prune retired shader-replace files when the new Vodka archive ships shader-replace/
+  const srcShaderReplace = path.join(vodkaSrcRoot, 'shader-replace');
+  const dstShaderReplace = path.join(targetBinDir, 'shader-replace');
+  if (isDirSafe(srcShaderReplace)) {
+    fs.rmSync(dstShaderReplace, { recursive: true, force: true });
+    copyTree(srcShaderReplace, dstShaderReplace);
+  }
+
+  for (const sub of ['scripts', 'licenses']) {
+    const srcSub = path.join(vodkaSrcRoot, sub);
+    if (isDirSafe(srcSub)) {
+      copyTree(srcSub, path.join(targetBinDir, sub));
+    }
+  }
+
+  // Clean up legacy larp.exe if switching to Vodka so runtimeKind is unambiguous
+  const legacyLarpExe = path.join(targetBinDir, 'larp.exe');
+  if (isFileSafe(legacyLarpExe) && isFileSafe(path.join(targetBinDir, 'vodka.exe'))) {
+    fs.rmSync(legacyLarpExe, { force: true });
+  }
+
+  const versionMatch = String(tagName || '').match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/)
+    || String(zipName || '').match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  if (versionMatch?.[1]) {
+    const cleanVer = versionMatch[1];
+    fs.writeFileSync(path.join(targetBinDir, 'vodka-version.txt'), `${cleanVer}\n`, 'utf8');
+    fs.writeFileSync(
+      path.join(targetLarpDir, 'BUILD.txt'),
+      `VODKA v${cleanVer} - Windows x64 (Built-in Runtime)\r\nOfficial VODKA builds: https://github.com/skuza-oss/vodka/releases\r\n`,
+      'utf8'
+    );
+  }
+}
+
 function importLarpZip(zipPath, targetLarpDir, options = {}) {
-  const { packageType = 'auto' } = options;
+  const { packageType = 'auto', tagName = '' } = options;
   const resolvedZip = path.resolve(zipPath);
   const resolvedTarget = path.resolve(targetLarpDir);
   const tempExtractDir = `${resolvedTarget}-extract-${Date.now()}`;
@@ -400,21 +532,44 @@ function importLarpZip(zipPath, targetLarpDir, options = {}) {
         }
 
         try {
+          const vodkaSrcRoot = findVodkaSourceRoot(tempExtractDir);
+          if (vodkaSrcRoot) {
+            applyVodkaReleaseDir(vodkaSrcRoot, resolvedTarget, {
+              tagName,
+              zipName: path.basename(resolvedZip)
+            });
+            resolve(inspectLarpRuntime(resolvedTarget));
+            return;
+          }
+
           const candidateNested = path.join(tempExtractDir, 'Larp');
           const sourceRoot = isFileSafe(path.join(candidateNested, 'bin', 'larp.exe'))
             ? candidateNested
             : tempExtractDir;
 
           if (!isFileSafe(path.join(sourceRoot, 'bin', 'larp.exe'))) {
-            throw new Error('ไม่พบไฟล์ Larp\\bin\\larp.exe ภายในไฟล์ ZIP ที่เลือก');
+            throw new Error('ไม่พบไฟล์ vodka.exe หรือ Larp\\bin\\larp.exe ภายในไฟล์ ZIP ที่เลือก');
           }
 
           const targetAlreadyHasLarp = isFileSafe(path.join(resolvedTarget, 'bin', 'larp.exe'));
           const isFullZip = packageType === 'full' || /full/i.test(path.basename(resolvedZip));
 
+          // Preserve user-installed bin\mods (e.g. ThaiHost.dll) and bin\menyooStuff across FULL bin/ refreshes
+          const preservedBinSubdirs = ['mods', 'menyooStuff'];
+          const preservedBackupRoot = path.join(tempExtractDir, '__bpag_preserved_bin');
+          const backedUpSubdirs = [];
+
           // For a FULL install over an existing Larp dir, clean old bin/ to avoid mixing NVIDIA/AMD/Intel Arc DLLs
           if (targetAlreadyHasLarp && isFullZip) {
-            fs.rmSync(path.join(resolvedTarget, 'bin'), { recursive: true, force: true });
+            const targetBinDir = path.join(resolvedTarget, 'bin');
+            for (const sub of preservedBinSubdirs) {
+              const srcSub = path.join(targetBinDir, sub);
+              if (isDirSafe(srcSub)) {
+                copyTree(srcSub, path.join(preservedBackupRoot, sub));
+                backedUpSubdirs.push(sub);
+              }
+            }
+            fs.rmSync(targetBinDir, { recursive: true, force: true });
           }
 
           const preserveIfTargetExists = targetAlreadyHasLarp
@@ -422,6 +577,13 @@ function importLarpZip(zipPath, targetLarpDir, options = {}) {
             : new Set();
 
           copyTree(sourceRoot, resolvedTarget, preserveIfTargetExists);
+
+          if (backedUpSubdirs.length > 0) {
+            const targetBinDir = path.join(resolvedTarget, 'bin');
+            for (const sub of backedUpSubdirs) {
+              copyTree(path.join(preservedBackupRoot, sub), path.join(targetBinDir, sub));
+            }
+          }
           resolve(inspectLarpRuntime(resolvedTarget));
         } catch (copyErr) {
           reject(copyErr);
@@ -459,7 +621,7 @@ function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
     directSaveCheck.hasStorageDir ||
     Boolean(rawSavesRoot);
 
-  if (isDirectSaveDir && !isFileSafe(path.join(sourceLarp, 'bin', 'larp.exe'))) {
+  if (isDirectSaveDir && !resolveRuntimeExe(sourceLarp).exists) {
     if (!directSaveCheck.hasSavesDir && !directSaveCheck.hasStorageDir && !rawSavesRoot) {
       throw new Error(`ไม่พบโฟลเดอร์ saves\\, storage\\ หรือไฟล์เซฟเกมใน ${rawResolved}`);
     }
@@ -471,7 +633,7 @@ function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
     };
   }
 
-  const hasLarpMarkers = isFileSafe(path.join(sourceLarp, 'bin', 'larp.exe')) ||
+  const hasLarpMarkers = resolveRuntimeExe(sourceLarp).exists ||
     isDirSafe(path.join(sourceLarp, 'data')) ||
     isDirSafe(path.join(sourceLarp, 'cache'));
 
@@ -487,6 +649,14 @@ function importFromOldLarpFolder(oldLarpDir, targetLarpDir) {
     if (isDirSafe(src)) {
       copyTree(src, path.join(targetLarp, dirName));
       copiedItems.push(`${dirName}\\`);
+    }
+  }
+
+  for (const binSub of ['mods', 'menyooStuff']) {
+    const src = path.join(sourceLarp, 'bin', binSub);
+    if (isDirSafe(src)) {
+      copyTree(src, path.join(targetLarp, 'bin', binSub));
+      copiedItems.push(`bin\\${binSub}\\`);
     }
   }
 
@@ -516,12 +686,19 @@ function buildElevatedNvProfilePsScript(larpExePath, larpDirPath, outLogPath, mb
   const safeExe = psSingleQuote(path.resolve(larpExePath));
   const safeDir = psSingleQuote(path.resolve(larpDirPath));
   const safeLog = psSingleQuote(path.resolve(outLogPath));
+  const isVodka = path.basename(String(larpExePath || '')).toLowerCase() === 'vodka.exe';
+  const invokeLine = isVodka
+    ? `$out = & ${safeExe} 'nvprofile' 2>&1 | Out-String`
+    : `$out = & ${safeExe} 'nv-profile' '--mb' ${psSingleQuote(String(mb))} 2>&1 | Out-String`;
+  const exitLine = isVodka
+    ? 'if ($LASTEXITCODE -eq 3) { exit 0 } else { exit $LASTEXITCODE }'
+    : 'exit $LASTEXITCODE';
   return [
     "$ErrorActionPreference = 'Continue'",
     `Set-Location -LiteralPath ${safeDir}`,
-    `$out = & ${safeExe} 'nv-profile' '--mb' ${psSingleQuote(String(mb))} 2>&1 | Out-String`,
+    invokeLine,
     `[System.IO.File]::WriteAllText(${safeLog}, $out, [System.Text.Encoding]::UTF8)`,
-    'exit $LASTEXITCODE'
+    exitLine
   ].join('\n');
 }
 
@@ -591,22 +768,27 @@ function runNvProfile(larpDir, options = {}) {
   } = options;
 
   const resolvedLarpDir = path.resolve(String(larpDir || ''));
-  const larpExe = path.join(resolvedLarpDir, 'bin', 'larp.exe');
-  if (!larpDir || !isFileSafe(larpExe)) {
-    return Promise.resolve({ ok: false, error: 'ไม่พบไฟล์ bin\\larp.exe' });
+  const runtime = resolveRuntimeExe(resolvedLarpDir);
+  if (!larpDir || !runtime.exists) {
+    return Promise.resolve({ ok: false, error: 'ไม่พบไฟล์ bin\\vodka.exe หรือ bin\\larp.exe' });
   }
 
+  const isVodka = runtime.runtimeKind === 'vodka';
+  const cliArgs = isVodka ? ['nvprofile'] : ['nv-profile', '--mb', String(mb)];
+
   return new Promise((resolve) => {
-    execFn(larpExe, ['nv-profile', '--mb', String(mb)], { cwd: resolvedLarpDir, windowsHide: true }, async (err, stdout, stderr) => {
+    execFn(runtime.exePath, cliArgs, { cwd: resolvedLarpDir, windowsHide: true }, async (err, stdout, stderr) => {
       const output = [stdout, stderr].filter(Boolean).join('\n').trim();
-      if (!err) {
-        resolve({ ok: true, elevated: false, output });
+      // Vodka nvprofile exit code 3 = already configured / nothing to do
+      if (!err || (isVodka && Number(err.code) === 3)) {
+        resolve({ ok: true, elevated: false, output: output || (isVodka ? 'ตั้งค่าโปรไฟล์ NVIDIA Shader Heap เรียบร้อยแล้ว' : '') });
         return;
       }
 
       const rawError = output || err.message || '';
-      if (needsNvProfileElevation(rawError)) {
-        const elevatedRes = await elevatedRunner(larpExe, resolvedLarpDir, mb);
+      // Vodka nvprofile exit code 2 = needs administrator rights
+      if ((isVodka && Number(err.code) === 2) || needsNvProfileElevation(rawError)) {
+        const elevatedRes = await elevatedRunner(runtime.exePath, resolvedLarpDir, mb);
         resolve(elevatedRes);
         return;
       }
@@ -622,6 +804,7 @@ module.exports = {
   autoDetectGameExe,
   extractShortVersion,
   detectVendorFromBuildLine,
+  resolveRuntimeExe,
   normalizeLarpDir,
   inspectLarpRuntime,
   syncLarpConfigFiles,

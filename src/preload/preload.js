@@ -69,5 +69,25 @@ contextBridge.exposeInMainWorld('launcherAPI', {
     install: () => ipcRenderer.invoke('appUpdate:install'),
     onStatusChange: (cb) => subscribe('appUpdate:status', cb),
     onProgress: (cb) => subscribe('appUpdate:progress', cb)
+  },
+
+  thaiMod: {
+    getStatus: () => ipcRenderer.invoke('thaiMod:getStatus'),
+    setEnabled: (enabled) => ipcRenderer.invoke('thaiMod:setEnabled', enabled),
+    checkRelease: (opts) => ipcRenderer.invoke('thaiMod:checkRelease', opts),
+    downloadAndInstall: (opts) => ipcRenderer.invoke('thaiMod:downloadAndInstall', opts),
+    cancelDownload: () => ipcRenderer.invoke('thaiMod:cancelDownload'),
+    importZip: () => ipcRenderer.invoke('thaiMod:importZip'),
+    importFolder: () => ipcRenderer.invoke('thaiMod:importFolder'),
+    openLogsFolder: () => ipcRenderer.invoke('thaiMod:openLogsFolder'),
+    onDownloadProgress: (cb) => subscribe('thaiMod:downloadProgress', cb)
+  },
+
+  dlss5: {
+    getStatus: () => ipcRenderer.invoke('dlss5:getStatus'),
+    install: (variantKey) => ipcRenderer.invoke('dlss5:install', variantKey),
+    cancelDownload: () => ipcRenderer.invoke('dlss5:cancelDownload'),
+    remove: () => ipcRenderer.invoke('dlss5:remove'),
+    onDownloadProgress: (cb) => subscribe('dlss5:downloadProgress', cb)
   }
 });

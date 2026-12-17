@@ -15,6 +15,7 @@ const { buildLaunchSpec } = require('./launchBuilder');
 const {
   readLarpGameDirTxt,
   autoDetectGameExe,
+  resolveRuntimeExe,
   normalizeLarpDir,
   inspectLarpRuntime,
   syncLarpConfigFiles,
@@ -46,6 +47,20 @@ const {
   downloadAndStageLauncherUpdate,
   launchSelfUpdateApplier
 } = require('./launcherUpdateService');
+const {
+  inspectThaiMod,
+  setThaiModEnabled,
+  importThaiModFromFolder,
+  fetchLatestThaiModRelease,
+  installThaiModFromZip,
+  downloadAndInstallThaiMod
+} = require('./thaiModManager');
+const {
+  inspectDlss5Runtime,
+  downloadAndInstallDlss5,
+  removeDlss5Runtime,
+  syncVodkaPictureSettingsIni
+} = require('./dlss5Manager');
 const { version: APP_VERSION } = require('../../package.json');
 
 let discordRpcClient = null;
@@ -62,6 +77,11 @@ let activeGameProcess = null;
 let gameStartedAt = null;
 let downloadAbortController = null;
 let isDownloadingLarp = false;
+let thaiModDownloadAbortController = null;
+let isDownloadingThaiMod = false;
+let latestThaiModRelease = null;
+let dlss5DownloadAbortController = null;
+let isDownloadingDlss5 = false;
 let latestReleasesData = null;
 let activeReleaseSyncPromise = null;
 
@@ -142,11 +162,15 @@ function syncConfiguredSaveLocations(cfg = currentConfig) {
 function buildConfigResponse() {
   const activeSaveDir = resolvePreferredSaveDataDir(currentConfig);
   const larpInfo = inspectLarpRuntime(currentConfig.larpDir, currentConfig.executablePath, activeSaveDir);
+  const thaiMod = inspectThaiMod(currentConfig.larpDir || defaultLarpDir);
+  const dlss5 = inspectDlss5Runtime(currentConfig.larpDir || defaultLarpDir);
   return {
     appVersion: APP_VERSION || app.getVersion(),
     config: currentConfig,
     exeInfo: inspectExecutable(currentConfig.executablePath),
     larpInfo,
+    thaiMod,
+    dlss5,
     coverUrl: resolveCoverUrl(defaultCoverPath),
     launchPreview: buildLaunchSpec(getLaunchConfigWithSaves(currentConfig), { skipFsCheck: true }).preview
   };
@@ -160,7 +184,7 @@ function launchConfiguredGame() {
   if ((currentConfig?.enginePreset || 'larp') === 'larp' && currentConfig?.larpDir) {
     const hasValidExe = currentConfig.executablePath &&
       fs.existsSync(currentConfig.executablePath) &&
-      path.basename(currentConfig.executablePath).toLowerCase() !== 'larp.exe';
+      !['larp.exe', 'vodka.exe'].includes(path.basename(currentConfig.executablePath).toLowerCase());
     if (!hasValidExe) {
       const detectedExe = autoDetectGameExe(currentConfig.larpDir);
       if (detectedExe) {
@@ -189,6 +213,11 @@ function launchConfiguredGame() {
       if (savePrep.backedUp) {
         appendLog('info', `สำรองเซฟควบคู่ใน %APPDATA% แล้ว (${savePrep.savesFileCount} ไฟล์)`);
       }
+    }
+    try {
+      syncVodkaPictureSettingsIni(activeDataDir, currentConfig);
+    } catch (iniErr) {
+      appendLog('warn', `บันทึก settings.ini สำหรับ DLSS 5 / Frame Warp ไม่สำเร็จ: ${iniErr.message}`);
     }
   }
 
@@ -486,6 +515,11 @@ function registerIpcHandlers() {
     if (currentConfig.enginePreset === 'larp') {
       syncLarpConfigFiles(currentConfig.larpDir, currentConfig);
       syncConfiguredSaveLocations(currentConfig);
+      try {
+        syncVodkaPictureSettingsIni(resolvePreferredSaveDataDir(currentConfig), currentConfig);
+      } catch {
+        // Ignore non-fatal settings.ini sync error when data dir not ready
+      }
     }
     discordRpcClient?.configure(currentConfig);
     appendLog('info', 'บันทึกการตั้งค่าเรียบร้อยแล้ว');
@@ -695,12 +729,57 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('larp:zipLogs', () => new Promise((resolve) => {
-    const larpExe = path.join(currentConfig.larpDir || '', 'bin', 'larp.exe');
-    if (!fs.existsSync(larpExe)) {
-      resolve({ ok: false, error: 'ไม่พบไฟล์ bin\\larp.exe' });
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    const runtime = resolveRuntimeExe(targetDir);
+    if (!runtime.exists) {
+      resolve({ ok: false, error: 'ไม่พบไฟล์ bin\\vodka.exe หรือ bin\\larp.exe' });
       return;
     }
-    execFile(larpExe, ['zip-logs'], { cwd: currentConfig.larpDir, windowsHide: true }, async (err, stdout, stderr) => {
+
+    const logsDir = path.join(targetDir, 'logs');
+    fs.mkdirSync(logsDir, { recursive: true });
+
+    if (runtime.runtimeKind === 'vodka') {
+      const zipName = `bpag-vodka-logs-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`;
+      const outZip = path.join(logsDir, zipName);
+      const psScript = [
+        'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
+        '$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("bpag-logs-" + [Guid]::NewGuid().ToString("N"));',
+        'New-Item -ItemType Directory -Path $tmp -Force | Out-Null;',
+        'if (Test-Path -LiteralPath $env:BPAG_LOGS_DIR) { Get-ChildItem -LiteralPath $env:BPAG_LOGS_DIR -File | Where-Object { $_.Extension -ne ".zip" } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $tmp -Force } };',
+        'if (Test-Path -LiteralPath $env:BPAG_BIN_LOGS) { Copy-Item -LiteralPath $env:BPAG_BIN_LOGS -Destination (Join-Path $tmp "bin-logs") -Recurse -Force };',
+        'if (Test-Path -LiteralPath $env:BPAG_THAI_LOG) { Copy-Item -LiteralPath $env:BPAG_THAI_LOG -Destination $tmp -Force };',
+        '[System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $env:BPAG_OUT_ZIP);',
+        'Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue'
+      ].join(' ');
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', psScript],
+        {
+          windowsHide: true,
+          env: {
+            ...process.env,
+            BPAG_LOGS_DIR: logsDir,
+            BPAG_BIN_LOGS: path.join(targetDir, 'bin', 'logs'),
+            BPAG_THAI_LOG: path.join(targetDir, 'bin', 'menyooStuff', 'plugins', 'gta6_thai.log'),
+            BPAG_OUT_ZIP: outZip
+          }
+        },
+        (err, _stdout, stderr) => {
+          if (err) {
+            appendLog('error', `รวมไฟล์ Log ไม่สำเร็จ: ${stderr?.trim() || err.message}`);
+            resolve({ ok: false, error: stderr?.trim() || err.message });
+            return;
+          }
+          appendLog('info', `สร้างไฟล์ ZIP Log แล้ว: ${outZip}`);
+          shell.openPath(logsDir);
+          resolve({ ok: true, output: outZip });
+        }
+      );
+      return;
+    }
+
+    execFile(runtime.exePath, ['zip-logs'], { cwd: targetDir, windowsHide: true }, async (err, stdout, stderr) => {
       const output = [stdout, stderr].filter(Boolean).join('\n').trim();
       if (err) {
         appendLog('error', `larp zip-logs ไม่สำเร็จ: ${output || err.message}`);
@@ -708,7 +787,6 @@ function registerIpcHandlers() {
         return;
       }
       appendLog('info', `สร้างไฟล์ ZIP Log แล้ว: ${output}`);
-      const logsDir = path.join(currentConfig.larpDir, 'logs');
       await fs.promises.mkdir(logsDir, { recursive: true }).catch(() => {});
       shell.openPath(logsDir);
       resolve({ ok: true, output });
@@ -841,7 +919,7 @@ function registerIpcHandlers() {
     const checkNow = Boolean(opts?.checkNow);
     try {
       if (!latestReleasesData || forceFull) {
-        appendLog('info', 'กำลังดึงรายการเวอร์ชัน LarpCity จาก git.larpcity.xyz...');
+        appendLog('info', 'กำลังดึงรายการเวอร์ชัน VODKA จาก GitHub (skuza-oss/vodka)...');
       }
       const result = await syncReleasesLive({
         forceFull,
@@ -849,7 +927,7 @@ function registerIpcHandlers() {
       });
       return { ok: true, data: result.data, newTags: result.newTags || [], checkedAt: result.checkedAt };
     } catch (err) {
-      appendLog('error', `ดึงรายการจาก git.larpcity.xyz ไม่สำเร็จ: ${err.message}`);
+      appendLog('error', `ดึงรายการ VODKA ไม่สำเร็จ: ${err.message}`);
       return { ok: false, error: err.message };
     }
   });
@@ -883,7 +961,8 @@ function registerIpcHandlers() {
 
       appendLog('info', `ดาวน์โหลดเสร็จแล้ว กำลังแตกไฟล์และติดตั้งลงใน ${targetDir}...`);
       const info = await importLarpZip(tempZipPath, targetDir, {
-        packageType: assetReq.packageType || 'auto'
+        packageType: assetReq.packageType || 'auto',
+        tagName: assetReq.tagName || ''
       });
 
       const payload = finalizeLarpInstall(targetDir, info, {
@@ -1008,6 +1087,299 @@ function registerIpcHandlers() {
   ipcMain.handle('discord:getStatus', () => (
     discordRpcClient ? discordRpcClient.getStatus() : { status: 'disabled', message: 'ปิดใช้งาน' }
   ));
+
+  ipcMain.handle('thaiMod:getStatus', () => {
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    return {
+      ok: true,
+      status: inspectThaiMod(targetDir, { includeLogs: true })
+    };
+  });
+
+  ipcMain.handle('thaiMod:setEnabled', (_event, enabled) => {
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    try {
+      const res = setThaiModEnabled(targetDir, Boolean(enabled), {
+        gameRunning: Boolean(activeGameProcess)
+      });
+      if (!res.ok) {
+        return res;
+      }
+      appendLog('info', res.status.enabled
+        ? 'เปิดใช้งานภาษาไทยในเกมแล้ว (ThaiHost.dll) — มีผลเมื่อเปิดเกมครั้งถัดไป'
+        : 'สลับภาษาในเกมเป็น English แล้ว (ThaiHost.dll.off) — มีผลเมื่อเปิดเกมครั้งถัดไป');
+      return {
+        ok: true,
+        status: res.status,
+        ...buildConfigResponse()
+      };
+    } catch (err) {
+      appendLog('error', `สลับภาษาในเกมไม่สำเร็จ: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('thaiMod:importFolder', async () => {
+    if (activeGameProcess) {
+      return { canceled: false, ok: false, error: 'กรุณาปิดเกมก่อนนำเข้าไฟล์ม็อดภาษาไทย' };
+    }
+    const defaultLarpThai = path.join(app.getPath('appData'), 'LarpThai');
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'เลือกโฟลเดอร์ที่มีม็อดภาษาไทย (เช่น LarpThai หรือโฟลเดอร์ bin)',
+      defaultPath: fs.existsSync(defaultLarpThai) ? defaultLarpThai : app.getPath('downloads'),
+      properties: ['openDirectory']
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { canceled: true };
+    }
+
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    try {
+      const res = importThaiModFromFolder(result.filePaths[0], targetDir, {
+        enableAfterImport: true,
+        gameRunning: Boolean(activeGameProcess)
+      });
+      if (!res.ok) {
+        appendLog('warn', `นำเข้าม็อดภาษาไทยไม่สำเร็จ: ${res.error}`);
+        return { canceled: false, ...res };
+      }
+      appendLog('info', `นำเข้าม็อดภาษาไทยสำเร็จ (${res.copiedFiles} ไฟล์) และเปิดใช้งานแล้ว`);
+      return {
+        canceled: false,
+        ok: true,
+        copiedFiles: res.copiedFiles,
+        status: res.status,
+        ...buildConfigResponse()
+      };
+    } catch (err) {
+      appendLog('error', `นำเข้าม็อดภาษาไทยไม่สำเร็จ: ${err.message}`);
+      return { canceled: false, ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('thaiMod:openLogsFolder', async () => {
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    const info = inspectThaiMod(targetDir);
+    const logsDir = path.join(info.paths.binDir || targetDir, 'logs');
+    const openTarget = fs.existsSync(info.paths.hostLogPath)
+      ? logsDir
+      : (fs.existsSync(info.paths.pluginLogPath) ? info.paths.pluginsDir : logsDir);
+    await fs.promises.mkdir(openTarget, { recursive: true }).catch(() => {});
+    const errMsg = await shell.openPath(openTarget);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true };
+  });
+
+  ipcMain.handle('thaiMod:checkRelease', async (_event, opts = {}) => {
+    try {
+      if (!latestThaiModRelease || opts?.force) {
+        latestThaiModRelease = await fetchLatestThaiModRelease();
+      }
+      return { ok: true, release: latestThaiModRelease };
+    } catch (err) {
+      return { ok: false, error: err.message, release: latestThaiModRelease };
+    }
+  });
+
+  ipcMain.handle('thaiMod:importZip', async () => {
+    if (activeGameProcess) {
+      return { canceled: false, ok: false, error: 'กรุณาปิดเกมก่อนติดตั้งม็อดภาษาไทย' };
+    }
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'เลือกไฟล์ม็อดภาษาไทย (.zip เช่น BPAG-ThaiMod.zip)',
+      defaultPath: app.getPath('downloads'),
+      properties: ['openFile'],
+      filters: [{ name: 'ZIP Archives (*.zip)', extensions: ['zip'] }]
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { canceled: true };
+    }
+
+    const zipPath = path.resolve(result.filePaths[0]);
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    appendLog('info', `กำลังติดตั้งม็อดภาษาไทยจาก ${zipPath}...`);
+    try {
+      const res = await installThaiModFromZip(zipPath, targetDir, {
+        enableAfterInstall: true,
+        gameRunning: Boolean(activeGameProcess)
+      });
+      if (!res.ok) {
+        appendLog('warn', `ติดตั้งม็อดภาษาไทยจาก ZIP ไม่สำเร็จ: ${res.error}`);
+        return { canceled: false, ...res };
+      }
+      appendLog('info', `ติดตั้งและเปิดใช้งานม็อดภาษาไทยจาก ZIP สำเร็จ (${res.copiedFiles} ไฟล์)`);
+      return {
+        canceled: false,
+        ok: true,
+        copiedFiles: res.copiedFiles,
+        status: res.status,
+        ...buildConfigResponse()
+      };
+    } catch (err) {
+      appendLog('error', `ติดตั้งม็อดภาษาไทยจาก ZIP ไม่สำเร็จ: ${err.message}`);
+      return { canceled: false, ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('thaiMod:downloadAndInstall', async (_event, opts = {}) => {
+    if (isDownloadingThaiMod) {
+      return { ok: false, error: 'กำลังดาวน์โหลดม็อดภาษาไทยอยู่แล้ว' };
+    }
+    if (activeGameProcess) {
+      return { ok: false, error: 'กรุณาปิดเกมก่อนดาวน์โหลดและติดตั้งม็อดภาษาไทย' };
+    }
+
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    isDownloadingThaiMod = true;
+    thaiModDownloadAbortController = new AbortController();
+
+    try {
+      let release = opts?.asset?.url ? { found: true, tagName: opts.tagName || '', asset: opts.asset } : null;
+      if (!release) {
+        appendLog('info', 'กำลังค้นหาแพ็กเกจม็อดภาษาไทยล่าสุดบน GitHub Releases...');
+        release = await fetchLatestThaiModRelease({ signal: thaiModDownloadAbortController.signal });
+        latestThaiModRelease = release;
+      }
+
+      if (!release?.found || !release?.asset?.url) {
+        // Fallback: if bundled defaultLarpDir has the Thai mod and user is pointing elsewhere, install locally
+        const bundledThai = inspectThaiMod(defaultLarpDir);
+        if (bundledThai.installed && path.resolve(defaultLarpDir).toLowerCase() !== path.resolve(targetDir).toLowerCase()) {
+          const localRes = importThaiModFromFolder(defaultLarpDir, targetDir, {
+            enableAfterImport: true,
+            gameRunning: Boolean(activeGameProcess)
+          });
+          if (localRes.ok) {
+            appendLog('info', `ติดตั้งม็อดภาษาไทยจากชุดไฟล์ในตัวรันเชอร์สำเร็จ (${localRes.copiedFiles} ไฟล์)`);
+            return {
+              ok: true,
+              source: 'bundled',
+              copiedFiles: localRes.copiedFiles,
+              status: localRes.status,
+              release,
+              ...buildConfigResponse()
+            };
+          }
+        }
+        return {
+          ok: false,
+          error: 'ยังไม่พบไฟล์ BPAG-ThaiMod.zip บน GitHub Releases — สามารถอัปโหลด BPAG-ThaiMod.zip ขึ้นหน้า Releases หรือกด "ติดตั้งจาก .zip..." ได้ทันที',
+          release
+        };
+      }
+
+      appendLog('info', `เริ่มดาวน์โหลดม็อดภาษาไทย ${release.asset.name} (${release.tagName || 'latest'})...`);
+      const res = await downloadAndInstallThaiMod(release.asset, {
+        targetLarpDir: targetDir,
+        signal: thaiModDownloadAbortController.signal,
+        enableAfterInstall: true,
+        gameRunning: Boolean(activeGameProcess),
+        onProgress: (p) => {
+          sendToRenderer('thaiMod:downloadProgress', p);
+        }
+      });
+
+      if (!res.ok) {
+        appendLog('error', `ติดตั้งม็อดภาษาไทยไม่สำเร็จ: ${res.error}`);
+        return { ok: false, error: res.error, release };
+      }
+
+      appendLog('info', `ดาวน์โหลดและติดตั้งม็อดภาษาไทยสำเร็จ (${res.copiedFiles} ไฟล์) — เปิดภาษาไทยในเกมเรียบร้อย`);
+      return {
+        ok: true,
+        source: 'github',
+        copiedFiles: res.copiedFiles,
+        status: res.status,
+        release,
+        ...buildConfigResponse()
+      };
+    } catch (err) {
+      const canceled = err.name === 'AbortError' || /abort|cancel/i.test(err.message || '');
+      const msg = canceled ? 'ยกเลิกการดาวน์โหลดม็อดภาษาไทยแล้ว' : (err.message || 'ดาวน์โหลดม็อดภาษาไทยไม่สำเร็จ');
+      appendLog(canceled ? 'warn' : 'error', msg);
+      return { ok: false, canceled, error: msg };
+    } finally {
+      isDownloadingThaiMod = false;
+      thaiModDownloadAbortController = null;
+    }
+  });
+
+  ipcMain.handle('thaiMod:cancelDownload', () => {
+    if (thaiModDownloadAbortController) {
+      thaiModDownloadAbortController.abort();
+      return { ok: true };
+    }
+    return { ok: false };
+  });
+
+  ipcMain.handle('dlss5:getStatus', () => {
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    return { ok: true, status: inspectDlss5Runtime(targetDir) };
+  });
+
+  ipcMain.handle('dlss5:install', async (_event, variantKey) => {
+    if (isDownloadingDlss5) {
+      return { ok: false, error: 'กำลังดาวน์โหลดรันไทม์ DLSS 5 อยู่แล้ว' };
+    }
+    if (activeGameProcess) {
+      return { ok: false, error: 'กรุณาปิดเกมก่อนติดตั้งรันไทม์ DLSS 5' };
+    }
+
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    isDownloadingDlss5 = true;
+    dlss5DownloadAbortController = new AbortController();
+    appendLog('info', `เริ่มดาวน์โหลดรันไทม์ DLSS 5 Neural Rendering (${variantKey})...`);
+
+    try {
+      const res = await downloadAndInstallDlss5(variantKey, {
+        targetLarpDir: targetDir,
+        signal: dlss5DownloadAbortController.signal,
+        gameRunning: Boolean(activeGameProcess),
+        onProgress: (p) => {
+          sendToRenderer('dlss5:downloadProgress', p);
+        }
+      });
+      if (!res.ok) {
+        appendLog('error', `ติดตั้ง DLSS 5 ไม่สำเร็จ: ${res.error}`);
+        return res;
+      }
+      appendLog('info', `ติดตั้ง DLSS 5 (${res.label}) สำเร็จและตรวจ SHA-256 ผ่านแล้ว: ${res.destFile}`);
+      return {
+        ok: true,
+        variant: res.variant,
+        label: res.label,
+        status: res.status,
+        ...buildConfigResponse()
+      };
+    } catch (err) {
+      const canceled = err.name === 'AbortError' || /abort|cancel/i.test(err.message || '');
+      const msg = canceled ? 'ยกเลิกการดาวน์โหลด DLSS 5 แล้ว' : (err.message || 'ดาวน์โหลด DLSS 5 ไม่สำเร็จ');
+      appendLog(canceled ? 'warn' : 'error', msg);
+      return { ok: false, canceled, error: msg };
+    } finally {
+      isDownloadingDlss5 = false;
+      dlss5DownloadAbortController = null;
+    }
+  });
+
+  ipcMain.handle('dlss5:cancelDownload', () => {
+    if (dlss5DownloadAbortController) {
+      dlss5DownloadAbortController.abort();
+      return { ok: true };
+    }
+    return { ok: false };
+  });
+
+  ipcMain.handle('dlss5:remove', () => {
+    const targetDir = currentConfig.larpDir || defaultLarpDir;
+    const res = removeDlss5Runtime(targetDir, { gameRunning: Boolean(activeGameProcess) });
+    if (!res.ok) return res;
+    appendLog('info', 'ลบไฟล์รันไทม์ DLSS 5 (nvngx_dlssnr.dll) แล้ว');
+    return {
+      ok: true,
+      status: res.status,
+      ...buildConfigResponse()
+    };
+  });
 
   ipcMain.handle('game:getStatus', () => ({
     running: Boolean(activeGameProcess),
@@ -1195,7 +1567,7 @@ async function runReleaseSync({ forceFull = false, source = 'auto' } = {}) {
 
   if (changed || newTags.length > 0 || updatedTags.length > 0) {
     if (newTags.length > 0) {
-      appendLog('info', `พบเวอร์ชัน LarpCity ใหม่บน git.larpcity.xyz: ${newTags.join(', ')}`);
+      appendLog('info', `พบเวอร์ชัน VODKA ใหม่บน GitHub (skuza-oss/vodka): ${newTags.join(', ')}`);
       scheduleFollowUpReleaseChecks();
     } else if (updatedTags.length > 0) {
       appendLog('info', `อัปเดตไฟล์แพ็กเกจเพิ่มเติมสำหรับเวอร์ชัน: ${updatedTags.join(', ')}`);
@@ -1368,23 +1740,24 @@ app.whenReady().then(() => {
     }
   }
 
-  const bundledLarpExists = fs.existsSync(path.join(defaultLarpDir, 'bin', 'larp.exe'));
-  const currentLarpExeExists = updated.larpDir && fs.existsSync(path.join(updated.larpDir, 'bin', 'larp.exe'));
+  const bundledLarpExists = resolveRuntimeExe(defaultLarpDir).exists;
+  const currentLarpExeExists = updated.larpDir && resolveRuntimeExe(updated.larpDir).exists;
   const wasPointingToDownloads = updated.larpDir && updated.larpDir.toLowerCase().includes('\\downloads\\larp-');
 
-  // Prefer the launcher's built-in Larp folder so Larp stays installed inside the launcher
+  // Prefer the launcher's built-in runtime folder so Vodka/Larp stays installed inside the launcher
   if (bundledLarpExists && (!rawHadLarpDir || !currentLarpExeExists || wasPointingToDownloads)) {
     const bundledInfo = inspectLarpRuntime(defaultLarpDir);
-    const bundledVer = bundledInfo.shortVersion || 'v1.3.0';
+    const bundledVer = bundledInfo.shortVersion || 'v0.7.5';
+    const runtimeLabel = bundledInfo.runtimeKind === 'vodka' ? 'VODKA' : 'LarpCity';
     updated.larpDir = defaultLarpDir;
     updated.enginePreset = 'larp';
-    updated.gameSubtitle = `LarpCity ${bundledVer} • Built-in Runtime`;
+    updated.gameSubtitle = `${runtimeLabel} ${bundledVer} • Built-in Runtime`;
     needsSave = true;
   }
 
   if (updated.enginePreset === 'larp' && updated.larpDir) {
-    // Clean up if larp.exe was accidentally saved as the game executable earlier
-    if (updated.executablePath && path.basename(updated.executablePath).toLowerCase() === 'larp.exe') {
+    // Clean up if larp.exe / vodka.exe was accidentally saved as the game executable earlier
+    if (updated.executablePath && ['larp.exe', 'vodka.exe'].includes(path.basename(updated.executablePath).toLowerCase())) {
       updated.executablePath = '';
       needsSave = true;
     }

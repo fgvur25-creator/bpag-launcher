@@ -1,8 +1,13 @@
 const state = {
-  appVersion: '1.3.2',
+  appVersion: '1.4.0',
   config: null,
   exeInfo: null,
   larpInfo: null,
+  thaiMod: null,
+  thaiModRelease: null,
+  isDownloadingThaiMod: false,
+  dlss5: null,
+  isDownloadingDlss5: false,
   coverUrl: '',
   specs: null,
   gpuInfo: null,
@@ -203,20 +208,22 @@ function setLarpStatusUi(larpInfo, enginePreset) {
     return;
   }
 
-  const shortVer = larpInfo.shortVersion || 'LarpCity';
-  const vendorText = larpInfo.detectedVendor
+  const isVodka = larpInfo.runtimeKind === 'vodka';
+  const runtimeBrand = isVodka ? 'VODKA' : 'LarpCity';
+  const shortVer = larpInfo.shortVersion || runtimeBrand;
+  const vendorText = !isVodka && larpInfo.detectedVendor
     ? ` • ${({ nvidia: 'NVIDIA', amd: 'AMD', 'intel-arc': 'Intel Arc' }[larpInfo.detectedVendor] || larpInfo.detectedVendor)}`
     : '';
-  homeBadge.textContent = `LarpCity ${shortVer}${vendorText} พร้อมใช้งาน`;
+  homeBadge.textContent = `${runtimeBrand} ${shortVer}${vendorText} พร้อมใช้งาน`;
   homeBadge.className = `status-badge ready${isLarp ? '' : ' hidden'}`;
   settingsPill.classList.add('ok');
-  settingsPill.textContent = `LarpCity ${shortVer}`;
+  settingsPill.textContent = `${runtimeBrand} ${shortVer}`;
   if (graphicsPill) {
     graphicsPill.classList.add('ok');
-    graphicsPill.textContent = `LarpCity ${shortVer}`;
+    graphicsPill.textContent = `${runtimeBrand} ${shortVer}`;
   }
   installerPill.classList.add('ok');
-  installerPill.textContent = `ติดตั้งแล้ว (${shortVer}${vendorText})`;
+  installerPill.textContent = `ติดตั้งแล้ว (${runtimeBrand} ${shortVer}${vendorText})`;
   updateNavLarpBadge();
   hint.textContent = larpInfo.buildVersionLine || `พบ ${larpInfo.larpExePath}`;
 }
@@ -265,15 +272,16 @@ function getInstalledReleaseMatch(rel) {
 
   const installedDir = info.larpDir || state.config?.larpDir || '';
   const last = state.config?.lastInstalledLarp;
+  const isVodkaRelease = /vodka/i.test(rel.fullAsset?.name || rel.name || '');
   const lastMatchesCard = Boolean(
     last &&
     last.tagName === rel.tagName &&
-    (!last.vendor || last.vendor === rel.vendor) &&
+    (isVodkaRelease || !last.vendor || last.vendor === rel.vendor) &&
     (!last.larpDir || !installedDir || last.larpDir.toLowerCase() === installedDir.toLowerCase())
   );
   const buildMatchesCard = Boolean(
     info.shortVersion === rel.tagName &&
-    (info.detectedVendor || 'nvidia') === rel.vendor
+    (isVodkaRelease || (info.detectedVendor || 'nvidia') === rel.vendor)
   );
 
   if (!lastMatchesCard && !buildMatchesCard) {
@@ -290,18 +298,22 @@ function renderReleaseList() {
   if (!container) return;
 
   if (!state.releasesData) {
-    container.innerHTML = '<div class="release-empty">กำลังโหลดรายการเวอร์ชันจาก git.larpcity.xyz...</div>';
+    container.innerHTML = '<div class="release-empty">กำลังโหลดรายการเวอร์ชัน VODKA จาก GitHub...</div>';
     return;
   }
 
   const prevScrollTop = container.scrollTop;
-  const list = state.releasesData.categories?.[state.selectedVendorTab] || [];
+  const vendorList = state.releasesData.categories?.[state.selectedVendorTab] || [];
+  // VODKA uses one universal Windows x64 package for both NVIDIA and AMD
+  const list = vendorList.length > 0
+    ? vendorList
+    : (state.selectedVendorTab === 'amd' ? (state.releasesData.categories?.nvidia || []) : []);
   container.innerHTML = '';
 
   if (list.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'release-empty';
-    empty.textContent = 'ไม่พบไฟล์สำหรับหมวดหมู่การ์ดจอนี้';
+    empty.textContent = 'ไม่พบรายการเวอร์ชัน VODKA';
     container.appendChild(empty);
     return;
   }
@@ -390,7 +402,10 @@ function renderReleaseList() {
         btnFull.type = 'button';
         btnFull.className = 'btn btn-primary';
         btnFull.disabled = state.isInstallingLarp;
-        btnFull.textContent = `ติดตั้ง FULL (${formatAssetSizeLabel(rel.fullAsset)})`;
+        const isVodkaAsset = /vodka/i.test(rel.fullAsset.name || '');
+        btnFull.textContent = isVodkaAsset
+          ? `ติดตั้ง / อัปเดต (${formatAssetSizeLabel(rel.fullAsset)})`
+          : `ติดตั้ง FULL (${formatAssetSizeLabel(rel.fullAsset)})`;
         btnFull.addEventListener('click', () => handleDownloadAndInstallRelease(rel, rel.fullAsset, 'full'));
         actions.appendChild(btnFull);
       }
@@ -440,7 +455,7 @@ function applyLiveReleasesUpdate(payload) {
       state.hasUnseenNewRelease = true;
       updateNavLarpBadge();
     }
-    showToast(`พบเวอร์ชัน LarpCity ใหม่: ${addedTags.join(', ')} (อัปเดตรายการแล้ว)`, 'success');
+    showToast(`พบเวอร์ชัน VODKA ใหม่: ${addedTags.join(', ')} (อัปเดตรายการแล้ว)`, 'success');
   }
 
   updateLiveSyncUi({ syncing: false, checkedAt: payload.checkedAt || new Date().toISOString() });
@@ -450,7 +465,7 @@ function applyLiveReleasesUpdate(payload) {
 async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow = false } = {}) {
   const container = el('releaseListContainer');
   if (container && !state.releasesData) {
-    container.innerHTML = '<div class="release-empty">กำลังดึงรายการเวอร์ชันจาก git.larpcity.xyz...</div>';
+    container.innerHTML = '<div class="release-empty">กำลังดึงรายการเวอร์ชัน VODKA จาก GitHub...</div>';
   }
   updateLiveSyncUi({ syncing: true });
 
@@ -459,7 +474,7 @@ async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow
     updateLiveSyncUi({ syncing: false });
     if (!silent) showToast(`ดึงรายการไม่สำเร็จ: ${res.error}`, 'error');
     if (container && !state.releasesData) {
-      container.innerHTML = `<div class="release-empty">โหลดข้อมูล LarpCity ไม่สำเร็จ: ${res.error}</div>`;
+      container.innerHTML = `<div class="release-empty">โหลดข้อมูล VODKA ไม่สำเร็จ: ${res.error}</div>`;
     }
     return;
   }
@@ -470,10 +485,10 @@ async function fetchReleasesFromGitHub({ silent = false, force = false, checkNow
       state.newlyDiscoveredTags.add(tag);
     }
     if (!silent) {
-      showToast(`พบเวอร์ชัน LarpCity ใหม่: ${res.newTags.join(', ')}`, 'success');
+      showToast(`พบเวอร์ชัน VODKA ใหม่: ${res.newTags.join(', ')}`, 'success');
     }
   } else if (force && !silent) {
-    showToast('อัปเดตรายการจาก git.larpcity.xyz แล้ว (เป็นข้อมูลล่าสุด)', 'info');
+    showToast('อัปเดตรายการ VODKA แล้ว (เป็นข้อมูลล่าสุด)', 'info');
   }
 
   updateLiveSyncUi({ syncing: false, checkedAt: res.checkedAt || new Date().toISOString() });
@@ -514,6 +529,7 @@ async function handleDownloadAndInstallRelease(releaseItem, asset, packageType) 
     state.config = res.config;
     state.exeInfo = res.exeInfo;
     state.larpInfo = res.larpInfo;
+    if (res.thaiMod !== undefined) state.thaiMod = res.thaiMod;
     state.coverUrl = res.coverUrl || state.coverUrl;
     state.launchPreview = res.launchPreview;
     renderAll();
@@ -565,14 +581,15 @@ function renderLarpInstallerTab() {
   const list = el('installerChecklist');
   list.innerHTML = '';
 
+  const runtimeExeLabel = info?.runtimeKind === 'vodka' ? 'bin\\vodka.exe' : 'bin\\larp.exe';
   const checks = [
     {
-      label: 'bin\\larp.exe',
+      label: runtimeExeLabel,
       ok: Boolean(info?.hasLarpExe),
       detail: info?.hasLarpExe ? 'พร้อม' : 'ไม่พบ'
     },
     {
-      label: 'dlss / fsr',
+      label: 'DLSS / FSR',
       ok: Boolean(info?.hasDlss && info?.hasFsr),
       detail: info?.hasDlss && info?.hasFsr ? 'ครบ' : 'ไม่ครบ'
     },
@@ -595,6 +612,13 @@ function renderLarpInstallerTab() {
       label: 'options.ini',
       ok: Boolean(info?.hasOptionsIni),
       detail: info?.hasOptionsIni ? `${cfg.larpFrameRate || '60'} FPS` : 'รอสร้าง'
+    },
+    {
+      label: 'ม็อดภาษาไทย',
+      ok: Boolean(state.thaiMod?.installed),
+      detail: state.thaiMod?.enabled
+        ? 'เปิด (ไทย)'
+        : (state.thaiMod?.installed ? 'ปิด (EN)' : 'ยังไม่ติดตั้ง')
     }
   ];
 
@@ -614,10 +638,200 @@ function renderLarpInstallerTab() {
 function togglePresetSections(preset) {
   const isLarp = preset === 'larp';
   el('larpSettingsCard').classList.toggle('hidden', !isLarp);
+  el('thaiModSettingsCard')?.classList.toggle('hidden', !isLarp);
+  el('homeThaiModBadge')?.classList.toggle('hidden', !isLarp);
   el('btnHomeBrowseGameFolder').classList.toggle('hidden', !isLarp);
   el('homeExeLabel').textContent = isLarp
     ? 'โฟลเดอร์ตัวเกมของคุณ'
     : 'ตำแหน่งไฟล์เกม (.exe)';
+}
+
+function renderThaiModUi() {
+  const info = state.thaiMod;
+  const homeBadge = el('homeThaiModBadge');
+  const pill = el('settingsThaiModPill');
+  const btnTh = el('btnThaiModEnable');
+  const btnEn = el('btnThaiModDisable');
+  const switchHint = el('thaiModSwitchHint');
+  const hostStateEl = el('thaiModHostState');
+  const dataSummaryEl = el('thaiModDataSummary');
+  const importBtn = el('btnImportThaiMod');
+  const isLarp = state.config?.enginePreset === 'larp';
+
+  if (homeBadge) {
+    homeBadge.classList.toggle('hidden', !isLarp);
+    if (!info || !info.installed) {
+      homeBadge.textContent = 'ภาษาไทยในเกม: ยังไม่ติดตั้ง';
+      homeBadge.className = `status-badge subtle status-badge-btn${isLarp ? '' : ' hidden'}`;
+    } else if (info.enabled) {
+      homeBadge.textContent = 'ภาษาไทยในเกม: เปิด (ไทย)';
+      homeBadge.className = `status-badge ready status-badge-btn${isLarp ? '' : ' hidden'}`;
+    } else {
+      homeBadge.textContent = 'ภาษาเกม: English (ปิดไทย)';
+      homeBadge.className = `status-badge subtle status-badge-btn${isLarp ? '' : ' hidden'}`;
+    }
+  }
+
+  if (pill) {
+    pill.classList.remove('ok', 'err');
+    if (!info || !info.installed) {
+      pill.classList.add('err');
+      pill.textContent = 'ยังไม่ติดตั้ง';
+    } else if (info.enabled) {
+      pill.classList.add('ok');
+      pill.textContent = 'เปิดใช้งาน · ภาษาไทย';
+    } else {
+      pill.textContent = 'ปิดใช้งาน · English';
+    }
+  }
+
+  const running = Boolean(state.gameRunning);
+  const busy = running || Boolean(state.isDownloadingThaiMod);
+  const downloadBtn = el('btnDownloadThaiMod');
+  const importZipBtn = el('btnImportThaiModZip');
+  const releaseHintEl = el('thaiModReleaseHint');
+
+  if (btnTh && btnEn) {
+    btnTh.classList.toggle('active', Boolean(info?.enabled));
+    btnEn.classList.toggle('active', Boolean(info && !info.enabled));
+    btnTh.disabled = busy || !info?.installed;
+    btnEn.disabled = busy || !info?.installed;
+  }
+  if (importBtn) {
+    importBtn.disabled = busy;
+  }
+  if (importZipBtn) {
+    importZipBtn.disabled = busy;
+  }
+  if (downloadBtn) {
+    downloadBtn.disabled = busy;
+    if (state.isDownloadingThaiMod) {
+      downloadBtn.textContent = 'กำลังดาวน์โหลด...';
+    } else if (info?.installed) {
+      downloadBtn.textContent = 'ดาวน์โหลด / ซ่อมแซมม็อดภาษาไทย';
+    } else {
+      downloadBtn.textContent = 'ดาวน์โหลดม็อดภาษาไทย';
+    }
+  }
+  if (releaseHintEl) {
+    const rel = state.thaiModRelease;
+    if (rel?.found && rel.asset) {
+      const sizeText = rel.asset.sizeLabel ? ` (${rel.asset.sizeLabel})` : '';
+      releaseHintEl.textContent = `พร้อมดาวน์โหลดในแอพ: ${rel.asset.name}${sizeText} • ${rel.tagName || 'ล่าสุด'} จาก GitHub Releases`;
+    } else {
+      releaseHintEl.textContent = 'ดาวน์โหลดหรือซ่อมแซมแพ็กเกจม็อดภาษาไทย (BPAG-ThaiMod.zip) ได้โดยตรงจากในแอพ';
+    }
+  }
+
+  // Sync Larp Installer tab quick Thai Mod box
+  const instStatusEl = el('installerThaiModStatus');
+  const instDlBtn = el('btnInstallerDownloadThaiMod');
+  const instToggleBtn = el('btnInstallerToggleThaiMod');
+  if (instStatusEl) {
+    if (state.isDownloadingThaiMod) {
+      instStatusEl.textContent = 'กำลังดาวน์โหลดและติดตั้งม็อดภาษาไทย...';
+    } else if (!info || !info.installed) {
+      instStatusEl.textContent = 'ยังไม่ได้ติดตั้ง — กด "โหลดม็อดภาษาไทย" เพื่อติดตั้งในแอพได้ทันที';
+    } else if (info.enabled) {
+      instStatusEl.textContent = `เปิดใช้งานภาษาไทยอยู่ (คำแปล ${formatBytes(info.stringsSizeBytes)} + ฟอนต์ไทย)`;
+    } else {
+      instStatusEl.textContent = 'ติดตั้งแล้ว (ปิดชั่วคราว • ใช้ภาษา English)';
+    }
+  }
+  if (instDlBtn) {
+    instDlBtn.disabled = busy;
+    instDlBtn.textContent = state.isDownloadingThaiMod
+      ? 'กำลังโหลด...'
+      : (info?.installed ? 'อัปเดต / ซ่อมม็อดไทย' : 'โหลดม็อดภาษาไทย');
+  }
+  if (instToggleBtn) {
+    instToggleBtn.disabled = busy || !info?.installed;
+    instToggleBtn.classList.toggle('hidden', !info?.installed);
+    instToggleBtn.textContent = info?.enabled ? 'สลับเป็น EN' : 'เปิดภาษาไทย';
+  }
+
+  if (switchHint) {
+    if (running) {
+      switchHint.textContent = 'เกมกำลังทำงานอยู่ — กรุณาปิดเกมก่อนสลับภาษาในเกม';
+    } else if (!info || !info.installed) {
+      switchHint.textContent = `ยังไม่พบไฟล์ม็อดภาษาไทยครบถ้วน (${info?.missingItems?.join(', ') || 'กรุณากดนำเข้า'})`;
+    } else if (info.enabled) {
+      switchHint.textContent = 'เปิดภาษาไทยในเกมอยู่ (ThaiHost.dll) • กด English หากต้องการสลับกลับภาษาต้นฉบับ';
+    } else {
+      switchHint.textContent = 'ปิดภาษาไทยชั่วคราว (ThaiHost.dll.off) • ข้อมูลคำแปลยังอยู่ครบ กด ไทย เพื่อเปิดใหม่ได้ทันที';
+    }
+  }
+
+  if (hostStateEl) {
+    if (info?.hostState === 'enabled') {
+      hostStateEl.textContent = 'bin\\mods\\ThaiHost.dll (เปิดใช้งาน)';
+    } else if (info?.hostState === 'disabled') {
+      hostStateEl.textContent = 'bin\\mods\\ThaiHost.dll.off (ปิดชั่วคราว)';
+    } else {
+      hostStateEl.textContent = 'ไม่พบ bin\\mods\\ThaiHost.dll';
+    }
+  }
+
+  if (dataSummaryEl) {
+    if (info?.hasPluginDll && info?.hasStrings) {
+      const fontLabel = info.hasFonts ? `ฟอนต์ไทยพร้อม (${info.fontFileCount} ไฟล์)` : 'ไม่พบฟอนต์ไทย';
+      dataSummaryEl.textContent = `gta6_thai.dll + คำแปล ${formatBytes(info.stringsSizeBytes)} • ${fontLabel}`;
+    } else {
+      dataSummaryEl.textContent = `ไม่ครบ: ${(info?.missingItems || ['กรุณานำเข้าม็อดภาษาไทย']).join(', ')}`;
+    }
+  }
+}
+
+function renderDlss5Ui() {
+  const info = state.dlss5;
+  const pill = el('dlss5StatusPill');
+  const btn2040 = el('btnInstallDlss5Rtx2040');
+  const btn50 = el('btnInstallDlss5Rtx50');
+  const btnRemove = el('btnRemoveDlss5');
+  const hint = el('dlss5RuntimeHint');
+  const busy = Boolean(state.gameRunning) || Boolean(state.isDownloadingDlss5);
+
+  if (pill) {
+    pill.classList.remove('ok', 'err');
+    if (info?.installed) {
+      pill.classList.add('ok');
+      const tags = [];
+      if (info.hasRtx50) tags.push('RTX 50');
+      if (info.hasRtx2040) tags.push('RTX 20/30/40');
+      pill.textContent = `ติดตั้งแล้ว (${tags.join(' + ')})`;
+    } else {
+      pill.textContent = 'ยังไม่ติดตั้งรันไทม์ DLSS 5';
+    }
+  }
+
+  if (btn2040) {
+    btn2040.disabled = busy;
+    btn2040.textContent = info?.hasRtx2040
+      ? 'ติดตั้ง DLSS 5 (RTX 20/30/40) แล้ว • โหลดใหม่'
+      : 'ดาวน์โหลด DLSS 5 (RTX 20/30/40 • openNR)';
+  }
+  if (btn50) {
+    btn50.disabled = busy;
+    btn50.textContent = info?.hasRtx50
+      ? 'ติดตั้ง DLSS 5 (RTX 50) แล้ว • โหลดใหม่'
+      : 'ดาวน์โหลด DLSS 5 (RTX 50 • NVIDIA-signed)';
+  }
+  if (btnRemove) {
+    btnRemove.disabled = busy;
+    btnRemove.classList.toggle('hidden', !info?.installed);
+  }
+  if (hint) {
+    if (state.gameRunning) {
+      hint.textContent = 'กรุณาปิดเกมก่อนติดตั้งหรือลบไฟล์รันไทม์ DLSS 5';
+    } else if (info?.installed) {
+      const parts = [];
+      if (info.hasRtx2040) parts.push(`RTX 20/30/40 openNR (${formatBytes(info.rtx2040SizeBytes)})`);
+      if (info.hasRtx50) parts.push(`RTX 50 NVIDIA-signed (${formatBytes(info.rtx50SizeBytes)})`);
+      hint.textContent = `พร้อมใช้งาน: ${parts.join(' • ')} | Reflex 2 Frame Warp: ${info.hasLatewarp ? 'พร้อม (nvngx_latewarp.dll)' : 'ไม่พบไฟล์'}`;
+    } else {
+      hint.textContent = `แพ็กเกจต้นฉบับ ~711 MB (ตรวจ SHA-256 และแตกเฉพาะไฟล์ nvngx_dlssnr.dll อัตโนมัติ) | Reflex 2 Frame Warp: ${info?.hasLatewarp ? 'พร้อมในตัวแอพแล้ว' : 'ไม่พบไฟล์'}`;
+    }
+  }
 }
 
 function renderAll() {
@@ -625,7 +839,7 @@ function renderAll() {
   if (!cfg) return;
 
   const larpVer = state.larpInfo?.shortVersion || 'Built-in';
-  const rawAppVer = String(state.appVersion || '1.3.2').trim();
+  const rawAppVer = String(state.appVersion || '1.4.0').trim();
   const launcherVer = rawAppVer.startsWith('v') ? rawAppVer : `v${rawAppVer}`;
   el('titlebarGameName').textContent = cfg.gameName || 'BPAG Launcher';
   el('titlebarVersionPill').textContent = launcherVer;
@@ -646,6 +860,8 @@ function renderAll() {
   setExeStatusPill(el('settingsExeStatusPill'), state.exeInfo);
   setLarpStatusUi(state.larpInfo, cfg.enginePreset);
   togglePresetSections(cfg.enginePreset);
+  renderThaiModUi();
+  renderDlss5Ui();
   renderLarpInstallerTab();
 
   el('homeExePathText').textContent = cfg.executablePath
@@ -665,11 +881,13 @@ function renderAll() {
     } else {
       screenParts.push(cfg.larpSkipIntro !== false ? 'ข้าม Intro' : 'เล่น Intro');
     }
+    const runtimeBrand = state.larpInfo?.runtimeKind === 'vodka' ? 'VODKA' : 'LarpCity';
+    const runtimeExeName = state.larpInfo?.runtimeExeName || 'vodka.exe';
     el('homeLaunchSummary').textContent = screenParts.join(' • ');
     el('homeLarpSummary').textContent = state.larpInfo?.hasLarpExe
-      ? `ติดตั้ง ${larpVer} ในตัวรันเชอร์แล้ว (bin\\larp.exe พร้อมใช้งาน)`
-      : 'ไม่พบ bin\\larp.exe ในตัวรันเชอร์ — ไปที่แท็บ "ติดตั้ง Larp" เพื่อติดตั้งจากไฟล์ .zip';
-    el('dockVersionText').textContent = `LarpCity ${larpVer}`;
+      ? `ติดตั้ง ${runtimeBrand} ${larpVer} ในตัวรันเชอร์แล้ว (bin\\${runtimeExeName} พร้อมใช้งาน)`
+      : 'ไม่พบ bin\\vodka.exe ในตัวรันเชอร์ — ไปที่แท็บ "โหลด Larp" เพื่อติดตั้ง';
+    el('dockVersionText').textContent = `${runtimeBrand} ${larpVer}`;
   } else {
     const modeNames = { fullscreen: 'Fullscreen', borderless: 'Borderless', windowed: 'Windowed' };
     el('homeLaunchSummary').textContent =
@@ -715,10 +933,10 @@ function renderPrimaryPlayButton() {
   processBadge.className = `status-badge ${exeOk ? 'ready' : 'warn'}`;
 
   if (!larpOk) {
-    dockStatus.textContent = 'สถานะ: ยังไม่พบ bin\\larp.exe ในตัวรันเชอร์ (กรุณาติดตั้งในแท็บ "ติดตั้ง Larp")';
+    dockStatus.textContent = 'สถานะ: ยังไม่พบ bin\\vodka.exe ในตัวรันเชอร์ (กรุณาติดตั้งในแท็บ "โหลด Vodka")';
     dockFill.style.width = '25%';
   } else if (!exeOk) {
-    dockStatus.textContent = 'สถานะ: Larp พร้อมแล้ว — กรุณาเลือกโฟลเดอร์เกม (game_scarlett_master.exe)';
+    dockStatus.textContent = 'สถานะ: VODKA พร้อมแล้ว — กรุณาเลือกโฟลเดอร์เกม (game_scarlett_master.exe)';
     dockFill.style.width = '65%';
   } else {
     dockStatus.textContent = 'สถานะ: พร้อมเปิดเกม';
@@ -729,6 +947,19 @@ function renderPrimaryPlayButton() {
   label.textContent = 'PLAY GAME';
 }
 
+function normalizeUpscalerScaleForUi(val) {
+  const map = {
+    '1': 'native',
+    '0.77': 'ultra quality',
+    '0.667': 'quality',
+    '0.58': 'balanced',
+    '0.5': 'performance',
+    '0.333': 'ultra performance'
+  };
+  const key = String(val || 'auto');
+  return map[key] || key;
+}
+
 function populateSettingsForm(cfg, exeInfo) {
   el('inputExePath').value = cfg.executablePath || '';
   el('inputInstallDir').value = cfg.installDir || '';
@@ -737,21 +968,38 @@ function populateSettingsForm(cfg, exeInfo) {
   el('selectLarpFrameRate').value = String(cfg.larpFrameRate || '60');
   el('inputLarpStreamBudget').value = cfg.larpStreamBudget || 'default';
   el('inputLarpCardBudget').value = cfg.larpCardBudget || '';
-  el('selectLarpLang').value = cfg.larpLang || 'auto';
   el('selectLarpDisplayMode').value = cfg.larpDisplayMode || 'auto';
   el('selectLarpResolution').value = cfg.larpResolution || 'auto';
-  el('selectLarpStretch').value = cfg.larpStretch || 'auto';
-  el('selectLarpExposure').value = cfg.larpExposure || 'auto';
   el('selectLarpUpscaler').value = cfg.larpUpscaler || 'auto';
-  el('selectLarpUpscalerScale').value = cfg.larpUpscalerScale || 'auto';
+  el('selectLarpUpscalerScale').value = normalizeUpscalerScaleForUi(cfg.larpUpscalerScale);
+  el('selectVodkaDlssPreset').value = cfg.vodkaDlssPreset || 'auto';
   el('selectLarpSharpening').value = cfg.larpSharpening || 'auto';
   el('selectLarpFrameGen').value = cfg.larpFrameGen || 'auto';
+  el('selectVodkaFrameGenerator').value = cfg.vodkaFrameGenerator || 'auto';
+  el('selectVodkaReflex').value = cfg.vodkaReflex || 'auto';
+  el('selectVodkaRayReconstruction').value = cfg.vodkaRayReconstruction || 'auto';
+  el('selectVodkaNeuralRendering').value = cfg.vodkaNeuralRendering || 'auto';
+  el('selectVodkaNeuralRenderingScale').value = cfg.vodkaNeuralRenderingScale || 'auto';
+  el('selectVodkaFrameWarp').value = cfg.vodkaFrameWarp || 'auto';
+  el('selectVodkaFrameWarpReach').value = String(cfg.vodkaFrameWarpReach || 'auto');
+  el('selectVodkaTextureDetail').value = cfg.vodkaTextureDetail || 'auto';
+  el('selectVodkaDrawScale').value = cfg.vodkaDrawScale || 'auto';
+  el('selectVodkaCrowdDensity').value = cfg.vodkaCrowdDensity || 'auto';
+  el('selectVodkaTrafficDensity').value = cfg.vodkaTrafficDensity || 'auto';
+  el('selectVodkaSubrenderWorkers').value = String(cfg.vodkaSubrenderWorkers || 'auto');
+  el('selectVodkaMipBias').value = String(cfg.vodkaMipBias || 'auto');
   el('chkLarpSkipIntro').checked = cfg.larpSkipIntro !== false;
-  el('chkLarpTrainer').checked = cfg.larpTrainer !== false;
-  el('chkLarpDsTriggers').checked = cfg.larpDsTriggers !== false;
   el('chkLarpPerfOverlay').checked = Boolean(cfg.larpPerfOverlay);
-  el('chkLarpMfgUnlocker').checked = Boolean(cfg.larpMfgUnlocker);
   el('chkLarpHdr').checked = Boolean(cfg.larpHdr);
+  el('chkVodkaUltrawide').checked = Boolean(cfg.vodkaUltrawide);
+  el('chkVodkaAllowTearing').checked = cfg.vodkaAllowTearing !== false;
+  el('chkVodkaVsync').checked = Boolean(cfg.vodkaVsync);
+  el('chkVodkaLazyPipelines').checked = Boolean(cfg.vodkaLazyPipelines);
+  el('chkVodkaWeatherFix').checked = Boolean(cfg.vodkaWeatherFix);
+  el('chkVodkaDisableDof').checked = Boolean(cfg.vodkaDisableDof);
+  el('chkVodkaUnlockPacks').checked = Boolean(cfg.vodkaUnlockPacks);
+  el('chkLarpDsTriggers').checked = cfg.larpDsTriggers !== false;
+  el('chkVodkaDsHaptics').checked = cfg.vodkaDsHaptics !== false;
 
   togglePresetSections(cfg.enginePreset);
   setLarpStatusUi(state.larpInfo, cfg.enginePreset);
@@ -769,21 +1017,38 @@ function collectSettingsFromForm() {
     larpFrameRate: el('selectLarpFrameRate').value,
     larpStreamBudget: el('inputLarpStreamBudget').value.trim() || 'default',
     larpCardBudget: el('inputLarpCardBudget').value.trim(),
-    larpLang: el('selectLarpLang').value,
     larpDisplayMode: el('selectLarpDisplayMode').value,
     larpResolution: el('selectLarpResolution').value,
-    larpStretch: el('selectLarpStretch').value,
-    larpExposure: el('selectLarpExposure').value,
     larpUpscaler: el('selectLarpUpscaler').value,
     larpUpscalerScale: el('selectLarpUpscalerScale').value,
+    vodkaDlssPreset: el('selectVodkaDlssPreset').value,
     larpSharpening: el('selectLarpSharpening').value,
     larpFrameGen: el('selectLarpFrameGen').value,
+    vodkaFrameGenerator: el('selectVodkaFrameGenerator').value,
+    vodkaReflex: el('selectVodkaReflex').value,
+    vodkaRayReconstruction: el('selectVodkaRayReconstruction').value,
+    vodkaNeuralRendering: el('selectVodkaNeuralRendering').value,
+    vodkaNeuralRenderingScale: el('selectVodkaNeuralRenderingScale').value,
+    vodkaFrameWarp: el('selectVodkaFrameWarp').value,
+    vodkaFrameWarpReach: el('selectVodkaFrameWarpReach').value,
+    vodkaTextureDetail: el('selectVodkaTextureDetail').value,
+    vodkaDrawScale: el('selectVodkaDrawScale').value,
+    vodkaCrowdDensity: el('selectVodkaCrowdDensity').value,
+    vodkaTrafficDensity: el('selectVodkaTrafficDensity').value,
+    vodkaSubrenderWorkers: el('selectVodkaSubrenderWorkers').value,
+    vodkaMipBias: el('selectVodkaMipBias').value,
     larpSkipIntro: el('chkLarpSkipIntro').checked,
-    larpTrainer: el('chkLarpTrainer').checked,
-    larpDsTriggers: el('chkLarpDsTriggers').checked,
     larpPerfOverlay: el('chkLarpPerfOverlay').checked,
-    larpMfgUnlocker: el('chkLarpMfgUnlocker').checked,
-    larpHdr: el('chkLarpHdr').checked
+    larpHdr: el('chkLarpHdr').checked,
+    vodkaUltrawide: el('chkVodkaUltrawide').checked,
+    vodkaAllowTearing: el('chkVodkaAllowTearing').checked,
+    vodkaVsync: el('chkVodkaVsync').checked,
+    vodkaLazyPipelines: el('chkVodkaLazyPipelines').checked,
+    vodkaWeatherFix: el('chkVodkaWeatherFix').checked,
+    vodkaDisableDof: el('chkVodkaDisableDof').checked,
+    vodkaUnlockPacks: el('chkVodkaUnlockPacks').checked,
+    larpDsTriggers: el('chkLarpDsTriggers').checked,
+    vodkaDsHaptics: el('chkVodkaDsHaptics').checked
   };
 }
 
@@ -820,11 +1085,159 @@ async function saveCurrentSettings(partialOverride = null) {
   state.config = res.config;
   state.exeInfo = res.exeInfo;
   state.larpInfo = res.larpInfo;
+  if (res.thaiMod !== undefined) state.thaiMod = res.thaiMod;
+  if (res.dlss5 !== undefined) state.dlss5 = res.dlss5;
   state.coverUrl = res.coverUrl || '';
   state.launchPreview = res.launchPreview;
   renderAll();
   populateSettingsForm(state.config, state.exeInfo);
   showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
+}
+
+async function handleInstallDlss5(variantKey) {
+  if (!window.launcherAPI.dlss5?.install || state.isDownloadingDlss5) return;
+  state.isDownloadingDlss5 = true;
+  el('dlss5DownloadBanner')?.classList.remove('hidden');
+  if (el('dlss5DownloadText')) el('dlss5DownloadText').textContent = 'กำลังเริ่มดาวน์โหลดแพ็กเกจ DLSS 5...';
+  if (el('dlss5DownloadMeta')) el('dlss5DownloadMeta').textContent = '0%';
+  if (el('dlss5DownloadBar')) el('dlss5DownloadBar').style.width = '0%';
+  renderDlss5Ui();
+
+  try {
+    const res = await window.launcherAPI.dlss5.install(variantKey);
+    if (!res?.ok) {
+      showToast(res?.error || 'ติดตั้ง DLSS 5 ไม่สำเร็จ', res?.canceled ? 'info' : 'error');
+      return;
+    }
+    if (res.config) state.config = res.config;
+    if (res.larpInfo) state.larpInfo = res.larpInfo;
+    state.dlss5 = res.dlss5 || res.status || state.dlss5;
+    renderAll();
+    showToast(`ติดตั้ง DLSS 5 (${res.label}) สำเร็จและตรวจ SHA-256 ผ่านแล้ว`, 'success');
+  } finally {
+    state.isDownloadingDlss5 = false;
+    el('dlss5DownloadBanner')?.classList.add('hidden');
+    renderDlss5Ui();
+  }
+}
+
+async function handleRemoveDlss5() {
+  if (!window.launcherAPI.dlss5?.remove) return;
+  const res = await window.launcherAPI.dlss5.remove();
+  if (!res?.ok) {
+    showToast(res?.error || 'ลบไฟล์ DLSS 5 ไม่สำเร็จ', 'error');
+    return;
+  }
+  state.dlss5 = res.dlss5 || res.status || state.dlss5;
+  renderAll();
+  showToast('ลบไฟล์รันไทม์ DLSS 5 เรียบร้อยแล้ว', 'info');
+}
+
+async function handleSetThaiModEnabled(enabled) {
+  if (!window.launcherAPI.thaiMod) return;
+  const res = await window.launcherAPI.thaiMod.setEnabled(Boolean(enabled));
+  if (!res?.ok) {
+    showToast(res?.error || 'สลับภาษาในเกมไม่สำเร็จ', 'error');
+    return;
+  }
+  if (res.config) state.config = res.config;
+  if (res.larpInfo) state.larpInfo = res.larpInfo;
+  state.thaiMod = res.thaiMod || res.status || state.thaiMod;
+  renderAll();
+  showToast(
+    state.thaiMod?.enabled
+      ? 'เปิดภาษาไทยในเกมแล้ว (มีผลเมื่อเปิดเกมครั้งถัดไป)'
+      : 'สลับภาษาเกมเป็น English แล้ว (มีผลเมื่อเปิดเกมครั้งถัดไป)',
+    'success'
+  );
+}
+
+async function handleImportThaiMod() {
+  if (!window.launcherAPI.thaiMod) return;
+  const res = await window.launcherAPI.thaiMod.importFolder();
+  if (!res || res.canceled) return;
+  if (!res.ok) {
+    showToast(res.error || 'นำเข้าม็อดภาษาไทยไม่สำเร็จ', 'error');
+    return;
+  }
+  if (res.config) state.config = res.config;
+  if (res.larpInfo) state.larpInfo = res.larpInfo;
+  state.thaiMod = res.thaiMod || res.status || state.thaiMod;
+  renderAll();
+  showToast(`นำเข้าและเปิดใช้งานม็อดภาษาไทยสำเร็จ (${res.copiedFiles || 0} ไฟล์)`, 'success');
+}
+
+async function handleImportThaiModZip() {
+  if (!window.launcherAPI.thaiMod?.importZip) return;
+  const res = await window.launcherAPI.thaiMod.importZip();
+  if (!res || res.canceled) return;
+  if (!res.ok) {
+    showToast(res.error || 'ติดตั้งม็อดภาษาไทยจาก .zip ไม่สำเร็จ', 'error');
+    return;
+  }
+  if (res.config) state.config = res.config;
+  if (res.larpInfo) state.larpInfo = res.larpInfo;
+  state.thaiMod = res.thaiMod || res.status || state.thaiMod;
+  renderAll();
+  showToast(`ติดตั้งและเปิดใช้งานม็อดภาษาไทยจาก ZIP สำเร็จ (${res.copiedFiles || 0} ไฟล์)`, 'success');
+}
+
+async function handleDownloadThaiMod() {
+  if (!window.launcherAPI.thaiMod?.downloadAndInstall || state.isDownloadingThaiMod) return;
+  state.isDownloadingThaiMod = true;
+  el('thaiModDownloadBanner')?.classList.remove('hidden');
+  if (el('thaiModDownloadText')) el('thaiModDownloadText').textContent = 'กำลังตรวจสอบไฟล์ม็อดภาษาไทยล่าสุดบน GitHub Releases...';
+  if (el('thaiModDownloadMeta')) el('thaiModDownloadMeta').textContent = '0%';
+  if (el('thaiModDownloadBar')) el('thaiModDownloadBar').style.width = '0%';
+  renderThaiModUi();
+
+  try {
+    el('larpDownloadBanner')?.classList.remove('hidden');
+    if (el('larpDownloadText')) el('larpDownloadText').textContent = 'กำลังค้นหาไฟล์ม็อดภาษาไทยบน GitHub Releases...';
+    if (el('larpDownloadMeta')) el('larpDownloadMeta').textContent = '0%';
+    if (el('larpDownloadBar')) el('larpDownloadBar').style.width = '0%';
+
+    const res = await window.launcherAPI.thaiMod.downloadAndInstall(
+      state.thaiModRelease?.found ? state.thaiModRelease : {}
+    );
+    if (res?.release) state.thaiModRelease = res.release;
+    if (!res?.ok) {
+      if (!res?.canceled) {
+        showToast(res?.error || 'ดาวน์โหลดม็อดภาษาไทยไม่สำเร็จ', 'error');
+      } else {
+        showToast(res.error || 'ยกเลิกการดาวน์โหลดม็อดภาษาไทยแล้ว', 'info');
+      }
+      return;
+    }
+    if (res.config) state.config = res.config;
+    if (res.larpInfo) state.larpInfo = res.larpInfo;
+    state.thaiMod = res.thaiMod || res.status || state.thaiMod;
+    renderAll();
+    showToast(
+      res.source === 'bundled'
+        ? `ติดตั้งม็อดภาษาไทยจากชุดไฟล์ในตัวรันเชอร์สำเร็จ (${res.copiedFiles || 0} ไฟล์)`
+        : `ดาวน์โหลดและเปิดใช้งานม็อดภาษาไทยสำเร็จ (${res.copiedFiles || 0} ไฟล์)`,
+      'success'
+    );
+  } finally {
+    state.isDownloadingThaiMod = false;
+    el('thaiModDownloadBanner')?.classList.add('hidden');
+    if (!state.isInstallingLarp) el('larpDownloadBanner')?.classList.add('hidden');
+    renderThaiModUi();
+  }
+}
+
+async function checkThaiModReleaseSilent() {
+  if (!window.launcherAPI.thaiMod?.checkRelease) return;
+  try {
+    const res = await window.launcherAPI.thaiMod.checkRelease();
+    if (res?.release) {
+      state.thaiModRelease = res.release;
+      renderThaiModUi();
+    }
+  } catch {
+    // Ignore transient network errors
+  }
 }
 
 async function handleBrowseGameFolder(saveImmediately) {
@@ -943,6 +1356,7 @@ async function handleImportLarpZip() {
     state.config = res.config;
     state.exeInfo = res.exeInfo;
     state.larpInfo = res.larpInfo;
+    if (res.thaiMod !== undefined) state.thaiMod = res.thaiMod;
     state.coverUrl = res.coverUrl || state.coverUrl;
     state.launchPreview = res.launchPreview;
     renderAll();
@@ -972,6 +1386,7 @@ async function handleImportOldFolder() {
     state.config = res.config;
     state.exeInfo = res.exeInfo;
     state.larpInfo = res.larpInfo;
+    if (res.thaiMod !== undefined) state.thaiMod = res.thaiMod;
     state.launchPreview = res.launchPreview;
     renderAll();
     populateSettingsForm(state.config, state.exeInfo);
@@ -984,11 +1399,15 @@ async function handleImportOldFolder() {
 }
 
 async function handleRefreshLarpStatus() {
-  const larpInfo = await window.launcherAPI.larp.inspect({
-    larpDir: state.config?.larpDir,
-    executablePath: state.config?.executablePath
-  });
+  const [larpInfo, thaiRes] = await Promise.all([
+    window.launcherAPI.larp.inspect({
+      larpDir: state.config?.larpDir,
+      executablePath: state.config?.executablePath
+    }),
+    window.launcherAPI.thaiMod ? window.launcherAPI.thaiMod.getStatus() : Promise.resolve(null)
+  ]);
   state.larpInfo = larpInfo;
+  if (thaiRes?.status) state.thaiMod = thaiRes.status;
   renderAll();
   showToast('อัปเดตสถานะ LarpCity แล้ว', 'info');
 }
@@ -1435,9 +1854,68 @@ function bindEvents() {
   });
   el('btnOpenLarpInstaller').addEventListener('click', () => switchTab('larp-installer'));
   el('btnPrimaryPlay').addEventListener('click', launchGame);
+  el('homeThaiModBadge')?.addEventListener('click', () => {
+    switchTab('settings');
+    el('thaiModSettingsCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  // Thai Mod actions
+  el('btnThaiModEnable')?.addEventListener('click', () => handleSetThaiModEnabled(true));
+  el('btnThaiModDisable')?.addEventListener('click', () => handleSetThaiModEnabled(false));
+  el('btnDownloadThaiMod')?.addEventListener('click', handleDownloadThaiMod);
+  el('btnCancelThaiModDownload')?.addEventListener('click', () => window.launcherAPI.thaiMod?.cancelDownload());
+  el('btnImportThaiModZip')?.addEventListener('click', handleImportThaiModZip);
+  el('btnImportThaiMod')?.addEventListener('click', handleImportThaiMod);
+  el('btnInstallerGoThaiMod')?.addEventListener('click', () => {
+    switchTab('settings');
+    el('thaiModSettingsCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  el('btnInstallerDownloadThaiMod')?.addEventListener('click', () => handleDownloadThaiMod());
+  el('btnInstallerToggleThaiMod')?.addEventListener('click', () => {
+    handleSetThaiModEnabled(!state.thaiMod?.enabled);
+  });
+  el('btnOpenThaiModDir')?.addEventListener('click', () => {
+    const dir = state.thaiMod?.paths?.modsDir || (state.config?.larpDir ? `${state.config.larpDir}\\bin\\mods` : '');
+    if (dir) window.launcherAPI.files.openFolder(dir);
+  });
+  el('btnOpenThaiModLogs')?.addEventListener('click', async () => {
+    const res = await window.launcherAPI.thaiMod?.openLogsFolder();
+    if (res && !res.ok) showToast(res.error || 'เปิดโฟลเดอร์ Log ไม่สำเร็จ', 'error');
+  });
+  window.launcherAPI.thaiMod?.onDownloadProgress((p) => {
+    const pct = p.percent || 0;
+    let text = `กำลังดาวน์โหลด ${p.fileName || 'BPAG-ThaiMod.zip'}`;
+    let meta = `${pct}%`;
+    if (p.phase === 'extracting') {
+      text = `กำลังแตกไฟล์และติดตั้ง ${p.fileName || 'BPAG-ThaiMod.zip'}...`;
+      meta = '100%';
+    } else if (p.phase === 'complete') {
+      text = `ติดตั้ง ${p.fileName || 'ม็อดภาษาไทย'} สำเร็จ`;
+      meta = '100%';
+    } else {
+      const speed = p.speedBytesPerSec ? ` • ${formatBytes(p.speedBytesPerSec)}/s` : '';
+      const loaded = formatBytes(p.bytesDownloaded || 0);
+      const total = p.totalBytes ? ` / ${formatBytes(p.totalBytes)}` : '';
+      meta = `${pct}% (${loaded}${total}${speed})`;
+    }
+    if (el('thaiModDownloadBar')) el('thaiModDownloadBar').style.width = `${pct}%`;
+    if (el('thaiModDownloadText')) el('thaiModDownloadText').textContent = text;
+    if (el('thaiModDownloadMeta')) el('thaiModDownloadMeta').textContent = meta;
+    if (state.isDownloadingThaiMod) {
+      if (el('larpDownloadBar')) el('larpDownloadBar').style.width = `${pct}%`;
+      if (el('larpDownloadText')) el('larpDownloadText').textContent = text;
+      if (el('larpDownloadMeta')) el('larpDownloadMeta').textContent = meta;
+    }
+  });
 
   // Larp Installer tab actions
-  el('btnCancelLarpDownload').addEventListener('click', () => window.launcherAPI.larp.cancelDownload());
+  el('btnCancelLarpDownload').addEventListener('click', () => {
+    if (state.isDownloadingThaiMod) {
+      window.launcherAPI.thaiMod?.cancelDownload();
+    } else {
+      window.launcherAPI.larp.cancelDownload();
+    }
+  });
   document.querySelectorAll('#vendorTabGroup .vendor-tab').forEach((btn) => {
     btn.addEventListener('click', () => selectVendorTab(btn.dataset.vendor));
   });
@@ -1496,23 +1974,41 @@ function bindEvents() {
     'selectLarpFrameRate',
     'inputLarpStreamBudget',
     'inputLarpCardBudget',
-    'selectLarpLang',
     'selectLarpDisplayMode',
     'selectLarpResolution',
-    'selectLarpStretch',
-    'selectLarpExposure',
     'selectLarpUpscaler',
     'selectLarpUpscalerScale',
+    'selectVodkaDlssPreset',
     'selectLarpSharpening',
     'selectLarpFrameGen',
+    'selectVodkaFrameGenerator',
+    'selectVodkaReflex',
+    'selectVodkaRayReconstruction',
+    'selectVodkaNeuralRendering',
+    'selectVodkaNeuralRenderingScale',
+    'selectVodkaFrameWarp',
+    'selectVodkaFrameWarpReach',
+    'selectVodkaTextureDetail',
+    'selectVodkaDrawScale',
+    'selectVodkaCrowdDensity',
+    'selectVodkaTrafficDensity',
+    'selectVodkaSubrenderWorkers',
+    'selectVodkaMipBias',
     'chkLarpSkipIntro',
-    'chkLarpTrainer',
-    'chkLarpDsTriggers',
     'chkLarpPerfOverlay',
-    'chkLarpMfgUnlocker',
-    'chkLarpHdr'
+    'chkLarpHdr',
+    'chkVodkaUltrawide',
+    'chkVodkaAllowTearing',
+    'chkVodkaVsync',
+    'chkVodkaLazyPipelines',
+    'chkVodkaWeatherFix',
+    'chkVodkaDisableDof',
+    'chkVodkaUnlockPacks',
+    'chkLarpDsTriggers',
+    'chkVodkaDsHaptics'
   ].forEach((id) => {
     const node = el(id);
+    if (!node) return;
     const eventName = node.tagName === 'SELECT' || node.type === 'checkbox' ? 'change' : 'input';
     node.addEventListener(eventName, () => {
       setDirty(true);
@@ -1522,6 +2018,30 @@ function bindEvents() {
 
   el('btnSaveSettings').addEventListener('click', () => saveCurrentSettings());
   el('btnSaveGraphics')?.addEventListener('click', () => saveCurrentSettings());
+  el('btnInstallDlss5Rtx2040')?.addEventListener('click', () => handleInstallDlss5('rtx20-40'));
+  el('btnInstallDlss5Rtx50')?.addEventListener('click', () => handleInstallDlss5('rtx50'));
+  el('btnRemoveDlss5')?.addEventListener('click', handleRemoveDlss5);
+  el('btnCancelDlss5Download')?.addEventListener('click', () => window.launcherAPI.dlss5?.cancelDownload());
+  window.launcherAPI.dlss5?.onDownloadProgress((p) => {
+    const pct = p.percent || 0;
+    if (el('dlss5DownloadBar')) el('dlss5DownloadBar').style.width = `${pct}%`;
+    if (p.phase === 'verifying') {
+      if (el('dlss5DownloadText')) el('dlss5DownloadText').textContent = `กำลังตรวจสอบลายเซ็น SHA-256 (${p.label || 'DLSS 5'})...`;
+      if (el('dlss5DownloadMeta')) el('dlss5DownloadMeta').textContent = '100%';
+    } else if (p.phase === 'extracting') {
+      if (el('dlss5DownloadText')) el('dlss5DownloadText').textContent = `กำลังแตกไฟล์ nvngx_dlssnr.dll (${p.label || 'DLSS 5'})...`;
+      if (el('dlss5DownloadMeta')) el('dlss5DownloadMeta').textContent = '100%';
+    } else if (p.phase === 'complete') {
+      if (el('dlss5DownloadText')) el('dlss5DownloadText').textContent = `ติดตั้ง DLSS 5 (${p.label || ''}) สำเร็จ`;
+      if (el('dlss5DownloadMeta')) el('dlss5DownloadMeta').textContent = '100%';
+    } else {
+      const speed = p.speedBytesPerSec ? ` • ${formatBytes(p.speedBytesPerSec)}/s` : '';
+      const loaded = formatBytes(p.bytesDownloaded || 0);
+      const total = p.totalBytes ? ` / ${formatBytes(p.totalBytes)}` : '';
+      if (el('dlss5DownloadText')) el('dlss5DownloadText').textContent = `กำลังดาวน์โหลด DLSS 5 (${p.label || ''})`;
+      if (el('dlss5DownloadMeta')) el('dlss5DownloadMeta').textContent = `${pct}% (${loaded}${total}${speed})`;
+    }
+  });
   el('btnSaveControls').addEventListener('click', saveControlsEditor);
   el('btnResetControls').addEventListener('click', resetControlsEditor);
 
@@ -1591,7 +2111,11 @@ function bindEvents() {
       renderAll();
     } else {
       if (status.larpInfo) renderAll();
-      else renderPrimaryPlayButton();
+      else {
+        renderPrimaryPlayButton();
+        renderThaiModUi();
+        renderDlss5Ui();
+      }
     }
   });
 
@@ -1640,27 +2164,32 @@ async function init() {
   state.config = cfgRes.config;
   state.exeInfo = cfgRes.exeInfo;
   state.larpInfo = cfgRes.larpInfo;
+  state.thaiMod = cfgRes.thaiMod || null;
+  state.dlss5 = cfgRes.dlss5 || null;
   state.coverUrl = cfgRes.coverUrl || '';
   state.launchPreview = cfgRes.launchPreview;
   state.specs = specs;
   state.gpuInfo = gpuInfo;
   state.gameRunning = gameStatus.running;
 
-  const vendorLabels = { nvidia: 'NVIDIA', amd: 'AMD', 'intel-arc': 'Intel Arc' };
+  const vendorLabels = { nvidia: 'NVIDIA', amd: 'AMD' };
+  const detectedSupported = (gpuInfo?.detectedVendors || []).filter((v) => v === 'nvidia' || v === 'amd');
   const gpuBadge = el('gpuDetectBadge');
-  if (gpuBadge && gpuInfo?.detectedVendors?.length) {
+  if (gpuBadge) {
     gpuBadge.classList.add('ok');
-    gpuBadge.textContent = `ตรวจพบ: ${gpuInfo.detectedVendors.map((v) => vendorLabels[v] || v).join(' / ')}`;
-  } else if (gpuBadge) {
-    gpuBadge.textContent = 'เลือกตามการ์ดจอของคุณ';
+    gpuBadge.textContent = detectedSupported.length
+      ? `ตรวจพบ: ${detectedSupported.map((v) => vendorLabels[v]).join(' / ')} (ไฟล์เดียวกัน)`
+      : 'NVIDIA / AMD • ไฟล์เดียวกัน';
   }
 
-  selectVendorTab(gpuInfo?.recommendedVendor || 'nvidia');
+  const initialTab = gpuInfo?.recommendedVendor === 'amd' ? 'amd' : 'nvidia';
+  selectVendorTab(initialTab);
   renderAll();
   renderAppUpdateBanner();
   populateSettingsForm(state.config, state.exeInfo);
   loadControlsEditor({ silent: true });
   fetchReleasesFromGitHub({ silent: true });
+  checkThaiModReleaseSilent();
 
   appendLogLine({
     timestamp: new Date().toISOString(),

@@ -3,12 +3,13 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 
-const LARP_REPO_ORIGIN = 'https://git.larpcity.xyz';
-const LARP_RELEASES_API = `${LARP_REPO_ORIGIN}/api/v1/repos/larpcity/larp/releases?limit=25`;
-const LARP_RELEASE_BY_TAG_API = `${LARP_REPO_ORIGIN}/api/v1/repos/larpcity/larp/releases/tags`;
-const LARP_TAGS_PAGE = `${LARP_REPO_ORIGIN}/larpcity/larp/tags`;
-const LARP_RELEASES_PAGE = `${LARP_REPO_ORIGIN}/larpcity/larp/releases`;
-const LARP_RELEASES_ATOM = `${LARP_REPO_ORIGIN}/larpcity/larp/releases.atom`;
+const LARP_REPO_ORIGIN = 'https://github.com';
+const LARP_RELEASES_API = 'https://git.gtahub.st/api/v1/repos/skuza/vodka/releases?limit=25';
+const LARP_RELEASE_BY_TAG_API = 'https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/tags';
+const LARP_TAGS_PAGE = 'https://github.com/skuza-oss/vodka/tags';
+const LARP_RELEASES_PAGE = 'https://github.com/skuza-oss/vodka/releases';
+const LARP_RELEASES_ATOM = 'https://github.com/skuza-oss/vodka/releases.atom';
+const LARP_EXPANDED_ASSETS_BASE = `${LARP_RELEASES_PAGE}/expanded_assets`;
 
 const GITHUB_RELEASES_API = LARP_RELEASES_API;
 const GITHUB_TAGS_PAGE = LARP_TAGS_PAGE;
@@ -28,6 +29,11 @@ function classifyAsset(assetName) {
 
   if (!lower.endsWith('.zip') || lower.includes('linux')) {
     return null;
+  }
+
+  // VODKA single universal Windows x64 archive (e.g. vodka-win64.zip)
+  if (/^vodka(?:[-_].*)?-win(?:64|32|x64)?\.zip$/i.test(lower)) {
+    return { vendor: 'nvidia', packageType: 'full' };
   }
 
   let packageType = null;
@@ -463,8 +469,25 @@ async function checkReleasesAtomUpdate(options = {}) {
   };
 }
 
+function compareReleaseItemsDesc(a, b) {
+  const pa = String(a?.tagName || '').match(/(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+  const pb = String(b?.tagName || '').match(/(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
+  if (pa && pb) {
+    for (let i = 1; i <= 3; i += 1) {
+      const diff = Number(pb[i]) - Number(pa[i]);
+      if (diff !== 0) return diff;
+    }
+    if (!pa[4] && pb[4]) return -1;
+    if (pa[4] && !pb[4]) return 1;
+    if (pa[4] && pb[4] && pa[4] !== pb[4]) return pb[4].localeCompare(pa[4]);
+  }
+  const ta = Date.parse(a?.publishedAt || '') || 0;
+  const tb = Date.parse(b?.publishedAt || '') || 0;
+  return tb - ta;
+}
+
 async function fetchExpandedAssetsForTag(tagName, options = {}) {
-  const baseUrl = (options.expandedAssetsBaseUrl || `${LARP_RELEASES_PAGE}/tag`).replace(/\/+$/, '');
+  const baseUrl = (options.expandedAssetsBaseUrl || LARP_EXPANDED_ASSETS_BASE).replace(/\/+$/, '');
   const targetUrl = `${baseUrl}/${encodeURIComponent(tagName)}`;
   const urlObj = new URL(targetUrl);
   const res = await requestUrl(targetUrl, {
@@ -512,7 +535,7 @@ async function fetchLarpReleasesLive(options = {}) {
   const useExplicitTagsHtml = Boolean(tagsUrl);
   if (!useExplicitTagsHtml) {
     const effectiveApiUrl = apiUrl || LARP_RELEASES_API;
-    const effectiveTagPageBase = expandedAssetsBaseUrl || `${LARP_RELEASES_PAGE}/tag`;
+    const effectiveTagPageBase = expandedAssetsBaseUrl || LARP_EXPANDED_ASSETS_BASE;
     const [apiSettled, feedEntries] = await Promise.all([
       fetchLarpReleases({ apiUrl: effectiveApiUrl, releasesPageUrl: LARP_TAGS_PAGE, signal }).then(
         (data) => ({ ok: true, data }),
@@ -589,7 +612,7 @@ async function fetchLarpReleasesLive(options = {}) {
               apiResult.categories[vendor] = [
                 ...addedByVendor[vendor],
                 ...(apiResult.categories[vendor] || [])
-              ];
+              ].sort(compareReleaseItemsDesc);
             }
           }
         }
@@ -638,7 +661,7 @@ async function fetchLarpReleasesLive(options = {}) {
   }
 
   const effectiveTagsUrl = tagsUrl || LARP_TAGS_PAGE;
-  const effectiveAssetsBase = expandedAssetsBaseUrl || `${LARP_RELEASES_PAGE}/tag`;
+  const effectiveAssetsBase = expandedAssetsBaseUrl || LARP_EXPANDED_ASSETS_BASE;
   const [tagEntriesRes, feedEntries] = await Promise.all([
     fetchTagEntriesFromTagsPage({ tagsUrl: effectiveTagsUrl, maxPages: maxTagPages, signal }).then(
       (entries) => ({ ok: true, entries }),

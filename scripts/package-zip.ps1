@@ -23,8 +23,8 @@ $rceditExe = Join-Path $projectRoot '.tools\rcedit\node_modules\rcedit\bin\rcedi
 if (-not (Test-Path -LiteralPath $electronExe)) {
   throw "ไม่พบ Electron runtime ที่ $electronDist"
 }
-if (-not (Test-Path -LiteralPath (Join-Path $larpSrc 'bin\larp.exe'))) {
-  throw "ไม่พบ LarpCity runtime ที่ $larpSrc\bin\larp.exe"
+if (-not (Test-Path -LiteralPath (Join-Path $larpSrc 'bin\vodka.exe')) -and -not (Test-Path -LiteralPath (Join-Path $larpSrc 'bin\larp.exe'))) {
+  throw "ไม่พบ VODKA / Larp runtime ที่ $larpSrc\bin\vodka.exe"
 }
 
 if (-not (Test-Path -LiteralPath $rceditExe)) {
@@ -45,9 +45,16 @@ if (Test-Path -LiteralPath $stageDir) {
 }
 New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
-# 3. Copy Electron runtime
+# 3. Copy Electron runtime (keep only en-US & th locales to save ~47 MB uncompressed / ~11.5 MB ZIP)
 Write-Host 'Copying Electron runtime...'
 Copy-Item -Path (Join-Path $electronDist '*') -Destination $stageDir -Recurse -Force
+
+$localesDir = Join-Path $stageDir 'locales'
+if (Test-Path -LiteralPath $localesDir) {
+  Get-ChildItem -LiteralPath $localesDir -File | Where-Object {
+    $_.Name -notin @('en-US.pak', 'th.pak')
+  } | Remove-Item -Force
+}
 
 $stagedExe = Join-Path $stageDir 'BPAG Launcher.exe'
 Rename-Item -LiteralPath (Join-Path $stageDir 'electron.exe') -NewName 'BPAG Launcher.exe'
@@ -58,8 +65,8 @@ if (Test-Path -LiteralPath $defaultAsar) {
 }
 
 $pkg = Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json
-$pkgVersion = if ($pkg.version) { [string]$pkg.version } else { '1.3.2' }
-$winVersion = if ($pkgVersion -match '^\d+\.\d+\.\d+$') { "$pkgVersion.0" } else { '1.3.2.0' }
+$pkgVersion = if ($pkg.version) { [string]$pkg.version } else { '1.4.0' }
+$winVersion = if ($pkgVersion -match '^\d+\.\d+\.\d+$') { "$pkgVersion.0" } else { '1.4.0.0' }
 
 # 4. Patch executable icon and metadata
 Write-Host 'Patching BPAG Launcher.exe icon and metadata...'
@@ -91,8 +98,35 @@ $larpDest = Join-Path $stageDir 'resources\Larp'
 New-Item -ItemType Directory -Path $larpDest -Force | Out-Null
 
 $binSrc = Join-Path $larpSrc 'bin'
+$binDest = Join-Path $larpDest 'bin'
 if (Test-Path -LiteralPath $binSrc) {
-  Copy-Item -LiteralPath $binSrc -Destination (Join-Path $larpDest 'bin') -Recurse -Force
+  Copy-Item -LiteralPath $binSrc -Destination $binDest -Recurse -Force
+
+  # Clean runtime logs/dumps and heavy optional upscalers (dlss-int8, xess, streamline, mfg) to keep ZIP slim
+  foreach ($junkRel in @(
+    'logs',
+    'dlss-int8',
+    'xess',
+    'streamline',
+    'mfg',
+    'menyooStuff\plugins\gta6_thai.log',
+    'menyooStuff\plugins\gta6_thai_seen.txt',
+    'menyooStuff\plugins\gta6_thai_files.txt',
+    'menyooStuff\plugins\gta6_thai\dump'
+  )) {
+    $junkPath = Join-Path $binDest $junkRel
+    if (Test-Path -LiteralPath $junkPath) {
+      Remove-Item -LiteralPath $junkPath -Recurse -Force
+    }
+  }
+
+  $stagedThaiOn = Join-Path $binDest 'mods\ThaiHost.dll'
+  $stagedThaiOff = Join-Path $binDest 'mods\ThaiHost.dll.off'
+  if ((Test-Path -LiteralPath $stagedThaiOff) -and -not (Test-Path -LiteralPath $stagedThaiOn)) {
+    Rename-Item -LiteralPath $stagedThaiOff -NewName 'ThaiHost.dll'
+  } elseif ((Test-Path -LiteralPath $stagedThaiOff) -and (Test-Path -LiteralPath $stagedThaiOn)) {
+    Remove-Item -LiteralPath $stagedThaiOff -Force
+  }
 }
 
 $larpIncludeFiles = @(
@@ -144,8 +178,9 @@ $userGuide = @(
   '2. ดับเบิลคลิกเปิดไฟล์ BPAG Launcher.exe ได้เลย (ไม่ต้องติดตั้ง Node.js หรือโปรแกรมเสริม)',
   '   * เมื่อเปิดครั้งแรก ระบบจะสร้างไอคอน BPAG Launcher บน Desktop และ Start Menu ให้อัตโนมัติ (ค้นหาชื่อ BPAG Launcher ใน Windows Search ได้ทันที)',
   '3. ไปที่หน้า "ตั้งค่าเกม" หรือ "ติดตั้ง Larp" แล้วกด "เลือกโฟลเดอร์เกม..." เพื่อเลือกโฟลเดอร์ที่มีไฟล์ game_scarlett_master.exe',
-  '4. สามารถอัปเดตหรือเปลี่ยนเวอร์ชัน LarpCity แยกตามการ์ดจอ (NVIDIA / AMD / Intel Arc) ได้จากแท็บ "ติดตั้ง Larp" แบบเรียลไทม์',
-  '5. กลับไปหน้าแรก แล้วกดปุ่ม PLAY ได้ทันที',
+  '4. สามารถอัปเดตเวอร์ชัน VODKA Runtime (รองรับทั้ง NVIDIA / AMD ไฟล์เดียวกัน) ได้จากแท็บ "โหลด Vodka" แบบเรียลไทม์',
+  '5. รองรับภาษาไทยภายในเกมในตัว (Thai Translation Mod โดย Art&Zack + ThaiHost) — สลับ ไทย / English และดาวน์โหลด/ซ่อมม็อดได้จากในแอพ',
+  '6. กลับไปหน้าแรก แล้วกดปุ่ม PLAY ได้ทันที',
   ''
 ) -join "`r`n"
 $utf8Bom = New-Object System.Text.UTF8Encoding($true)

@@ -23,7 +23,7 @@
         </div>
         <div class="brand-title-stack">
           <span class="titlebar-name" id="titlebarGameName">BPAG Launcher</span>
-          <span class="version-pill" id="titlebarVersionPill">v1.3.2</span>
+          <span class="version-pill" id="titlebarVersionPill">v1.4.0</span>
         </div>
       </div>
 
@@ -44,7 +44,7 @@
               <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
             </svg>
           </span>
-          <span class="nav-text">โหลด Larp</span>
+          <span class="nav-text">โหลด Vodka</span>
           <span class="nav-badge hidden" id="navLarpBadge">!</span>
         </button>
         <button class="nav-item" data-tab="settings">
@@ -140,14 +140,15 @@
               <div class="hero-headline-row">
                 <div class="hero-headline-left">
                   <div class="hero-badges">
-                    <span class="status-badge" id="larpRuntimeBadge">LarpCity Runtime</span>
+                    <span class="status-badge" id="larpRuntimeBadge">VODKA Runtime</span>
                     <span class="status-badge subtle" id="gameProcessBadge">พร้อมเปิดเกม</span>
+                    <button class="status-badge subtle status-badge-btn" type="button" id="homeThaiModBadge" title="คลิกเพื่อตั้งค่าภาษาไทยในเกม">ภาษาไทยในเกม: กำลังตรวจสอบ...</button>
                   </div>
 
                   <div class="hero-headline">
                     <div class="hero-kicker">GRAND THEFT AUTO VI • XBOX SCARLETT LAUNCH DECK</div>
                     <h1 class="hero-title" id="heroGameTitle">BPAG Launcher</h1>
-                    <p class="hero-subtitle" id="heroGameSubtitle">LarpCity v1.3.0 • พร้อมเล่นและเก็บเซฟเกมอัตโนมัติ</p>
+                    <p class="hero-subtitle" id="heroGameSubtitle">VODKA v0.7.5 • พร้อมเล่นและเก็บเซฟเกมอัตโนมัติ</p>
                   </div>
                 </div>
 
@@ -197,8 +198,8 @@
                   </div>
                   <div class="highlight-box step-card">
                     <div class="step-tag">ตัวรันเกมในแอพ</div>
-                    <div class="highlight-title">สถานะ LarpCity</div>
-                    <div class="highlight-meta" id="homeLarpSummary">ติดตั้ง LarpCity ในตัวรันเชอร์เรียบร้อยแล้ว</div>
+                    <div class="highlight-title">สถานะ VODKA</div>
+                    <div class="highlight-meta" id="homeLarpSummary">ติดตั้ง VODKA ในตัวรันเชอร์เรียบร้อยแล้ว</div>
                   </div>
                 </div>
               </div>
@@ -210,7 +211,7 @@
             <div class="patch-progress-area">
               <div class="progress-header">
                 <span id="dockStatusText">สถานะ: พร้อมใช้งาน</span>
-                <span class="dock-version-tag" id="dockVersionText">LarpCity v1.3.0</span>
+                <span class="dock-version-tag" id="dockVersionText">VODKA v0.7.5</span>
               </div>
               <div class="progress-track">
                 <div class="progress-fill" id="dockBarFill" style="width: 100%"></div>
@@ -218,7 +219,7 @@
             </div>
 
             <div class="launch-actions">
-              <button class="btn btn-secondary" id="btnOpenLarpInstaller">โหลด / จัดการ Larp</button>
+              <button class="btn btn-secondary" id="btnOpenLarpInstaller">โหลด / จัดการ Vodka</button>
               <button class="btn btn-primary btn-play" id="btnPrimaryPlay">
                 <span class="play-icon" aria-hidden="true">▶</span>
                 <span id="btnPrimaryPlayLabel">PLAY GAME</span>
@@ -231,18 +232,18 @@
         <section class="tab-view" id="tab-larp-installer">
           <div class="section-header">
             <div>
-              <h2>ศูนย์ดาวน์โหลดและจัดการ LarpCity</h2>
-              <p class="section-desc">ทำตาม 3 ขั้นตอนด้านล่าง — เลือกการ์ดจอ กดติดตั้ง แล้วกลับหน้าแรกกด PLAY ได้เลย</p>
+              <h2>ศูนย์ดาวน์โหลดและจัดการ VODKA Runtime</h2>
+              <p class="section-desc">เวอร์ชันเดียวครบทุกการ์ดจอเหมือน LarpThai — กดติดตั้ง/อัปเดต แล้วกลับหน้าแรกกด PLAY ได้เลย</p>
             </div>
             <div class="header-actions">
-              <button class="btn btn-secondary" id="btnInstallerImportOld">นำเข้าเซฟ / Larp เก่า...</button>
+              <button class="btn btn-secondary" id="btnInstallerImportOld">นำเข้าเซฟ / Vodka เก่า...</button>
               <button class="btn btn-ghost" id="btnInstallerImportZip">ติดตั้งจากไฟล์ .zip...</button>
             </div>
           </div>
 
           <div class="quick-guide-strip" aria-label="ขั้นตอนแนะนำ">
-            <div class="guide-pill"><span class="guide-num">1</span><span class="guide-text">เลือกการ์ดจอ <strong>NVIDIA / AMD / Intel</strong></span></div>
-            <div class="guide-pill"><span class="guide-num">2</span><span class="guide-text">แนะนำรุ่น <strong>Release</strong> • กด <strong>FULL</strong> (หรือ <strong>UPDATE</strong>)</span></div>
+            <div class="guide-pill"><span class="guide-num">1</span><span class="guide-text">เลือกการ์ดจอ <strong>NVIDIA / AMD</strong> (ใช้ไฟล์ VODKA ตัวเดียวกัน)</span></div>
+            <div class="guide-pill"><span class="guide-num">2</span><span class="guide-text">กด <strong>ติดตั้ง / อัปเดต</strong> (เก็บเซฟ, Cache, DLSS/FSR และม็อดไทยไว้ครบ)</span></div>
             <div class="guide-pill"><span class="guide-num">3</span><span class="guide-text">การ์ด NVIDIA กด <strong>Shader Heap</strong> 1 ครั้ง</span></div>
           </div>
 
@@ -260,21 +261,21 @@
           </div>
 
           <div class="two-col-grid">
-            <!-- Left: Categorized GitHub Release Downloader -->
+            <!-- Left: VODKA Release Downloader (NVIDIA / AMD shared package) -->
             <div class="panel-card">
               <div class="card-header">
-                <h3>1. เลือกเวอร์ชันตามการ์ดจอ</h3>
+                <h3>1. เวอร์ชัน VODKA (NVIDIA / AMD)</h3>
                 <div class="card-header-badges">
                   <button
                     type="button"
                     class="live-sync-pill"
                     id="btnLiveSyncPill"
-                    title="ตรวจสอบเวอร์ชันใหม่จาก git.larpcity.xyz แบบเรียลไทม์อัตโนมัติ (คลิกเพื่อเช็กทันที)"
+                    title="ตรวจสอบเวอร์ชัน VODKA ใหม่จาก GitHub (skuza-oss/vodka) แบบเรียลไทม์ (คลิกเพื่อเช็กทันที)"
                   >
                     <span class="live-dot"></span>
                     <span id="liveSyncText">Live</span>
                   </button>
-                  <span class="exe-status-pill" id="gpuDetectBadge">กำลังตรวจการ์ดจอ...</span>
+                  <span class="exe-status-pill ok" id="gpuDetectBadge">NVIDIA / AMD • ไฟล์เดียวกัน</span>
                 </div>
               </div>
 
@@ -287,18 +288,14 @@
                   <span class="vendor-dot amd"></span>
                   <span>AMD</span>
                 </button>
-                <button type="button" class="vendor-tab" data-vendor="intel-arc">
-                  <span class="vendor-dot intel"></span>
-                  <span>Intel Arc</span>
-                </button>
               </div>
 
               <div class="release-list" id="releaseListContainer">
-                <div class="release-empty">กำลังโหลดรายการเวอร์ชันจาก GitHub...</div>
+                <div class="release-empty">กำลังโหลดรายการเวอร์ชัน VODKA จาก GitHub...</div>
               </div>
             </div>
 
-            <!-- Right: Built-in Larp Status & Setup Tools -->
+            <!-- Right: Built-in VODKA Status & Setup Tools -->
             <div class="panel-card">
               <div class="card-header">
                 <h3>2. สถานะ &amp; เครื่องมือด่วน</h3>
@@ -306,7 +303,7 @@
               </div>
 
               <div class="installer-path-box">
-                <span class="sys-label">ตำแหน่ง LarpCity ในตัวรันเชอร์ (คลิกเพื่อเปิด)</span>
+                <span class="sys-label">ตำแหน่ง VODKA ในตัวรันเชอร์ (คลิกเพื่อเปิด)</span>
                 <div class="exe-quick-path" id="installerLarpPath">-</div>
                 <small class="field-hint" id="installerBuildLine">-</small>
               </div>
@@ -325,13 +322,24 @@
                 </div>
               </div>
 
+              <div class="setup-step-box" id="installerThaiModBox">
+                <div>
+                  <div class="setup-step-title">ม็อดภาษาไทยในเกม (Thai Mod)</div>
+                  <div class="setup-step-desc" id="installerThaiModStatus">กำลังตรวจสอบสถานะม็อดภาษาไทย...</div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-primary" type="button" id="btnInstallerDownloadThaiMod">โหลดม็อดภาษาไทย</button>
+                  <button class="btn btn-secondary" type="button" id="btnInstallerToggleThaiMod">ปิดภาษาไทย</button>
+                </div>
+              </div>
+
               <div class="action-tile-grid">
                 <button type="button" class="action-tile" id="btnQuickGoLarpSettings">
                   <div class="action-tile-icon accent-blue" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </div>
                   <div class="action-tile-body">
-                    <div class="action-tile-title">ตั้งค่า Larp &amp; ภาพ</div>
+                    <div class="action-tile-title">ตั้งค่า Vodka &amp; ภาพ</div>
                     <div class="action-tile-sub" id="tileLarpSummary">Series S • 60 FPS</div>
                   </div>
                 </button>
@@ -368,10 +376,11 @@
               </div>
 
               <div class="compact-link-row">
-                <button class="btn-mini" id="btnInstallerOpenLarpDir">เปิด Larp</button>
+                <button class="btn-mini" id="btnInstallerOpenLarpDir">เปิด Vodka</button>
                 <button class="btn-mini" id="btnInstallerOpenCache">เปิด cache\</button>
                 <button class="btn-mini" id="btnInstallerOpenData">เปิดโฟลเดอร์เซฟ</button>
                 <button class="btn-mini" id="btnInstallerRevealDefender">ยกเว้น Defender</button>
+                <button class="btn-mini" id="btnInstallerGoThaiMod">ม็อดภาษาไทย</button>
                 <button class="btn-mini" id="btnInstallerRefresh">รีเฟรช</button>
               </div>
             </div>
@@ -421,24 +430,24 @@
               </div>
             </div>
 
-            <!-- Section 2: LarpCity Runtime -->
+            <!-- Section 2: VODKA Runtime -->
             <div class="panel-card" id="larpSettingsCard">
               <div class="card-header">
-                <h3>2. ตั้งค่า LarpCity (ตัวรัน คอนโซล และเฟรมเรต)</h3>
+                <h3>2. ตั้งค่า VODKA Runtime (ตัวรัน คอนโซล และเฟรมเรต)</h3>
                 <span class="exe-status-pill" id="settingsLarpStatusPill">กำลังตรวจสอบ...</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-field full-span">
-                  <label for="inputLarpDir">โฟลเดอร์ LarpCity (ปกติจะอยู่ในตัวรันเชอร์อัตโนมัติ)</label>
+                  <label for="inputLarpDir">โฟลเดอร์ VODKA Runtime (ปกติจะอยู่ในตัวรันเชอร์อัตโนมัติ)</label>
                   <div class="input-with-buttons">
                     <input type="text" id="inputLarpDir" placeholder="runtime\Larp" />
-                    <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpExe">เลือก larp.exe...</button>
+                    <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpExe">เลือก vodka.exe...</button>
                     <button class="btn btn-secondary" type="button" id="btnSettingsBrowseLarpDir">เลือกโฟลเดอร์...</button>
                     <button class="btn btn-secondary" type="button" id="btnSettingsImportLarpZip">ติดตั้ง .zip...</button>
                     <button class="btn btn-ghost" type="button" id="btnSettingsOpenLarpDir">เปิดโฟลเดอร์</button>
                   </div>
-                  <small class="field-hint" id="settingsLarpHint">เวอร์ชัน: กำลังตรวจสอบ BUILD.txt...</small>
+                  <small class="field-hint" id="settingsLarpHint">เวอร์ชัน: กำลังตรวจสอบ vodka-version.txt...</small>
                 </div>
 
                 <div class="form-field">
@@ -455,6 +464,7 @@
                     <option value="60">60 FPS (ลื่นไหลแนะนำ)</option>
                     <option value="40">40 FPS (ประหยัดสเปค)</option>
                     <option value="30">30 FPS (การ์ดจอสเปคเริ่มต้น)</option>
+                    <option value="20">20 FPS (ประหยัดสูงสุด)</option>
                   </select>
                 </div>
 
@@ -468,34 +478,78 @@
                   <label for="inputLarpCardBudget">Card Budget MB (ไม่จำเป็นต้องกรอก)</label>
                   <input type="text" id="inputLarpCardBudget" placeholder="เว้นว่างเพื่อให้โปรแกรมจัดการเอง" />
                 </div>
+              </div>
+            </div>
+
+            <!-- Section 3: In-Game Thai Translation Mod -->
+            <div class="panel-card" id="thaiModSettingsCard">
+              <div class="card-header">
+                <h3>3. ภาษาไทยภายในเกม (Thai Translation Mod)</h3>
+                <span class="exe-status-pill" id="settingsThaiModPill">กำลังตรวจสอบ...</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label>เลือกภาษาภายในเกม (สลับได้ทันทีโดยไม่ลบไฟล์คำแปล)</label>
+                  <div class="segmented-control two-cols" id="thaiModLangGroup">
+                    <button class="seg-btn" type="button" data-thai-lang="th" id="btnThaiModEnable">ไทย (Thai Mod)</button>
+                    <button class="seg-btn" type="button" data-thai-lang="en" id="btnThaiModDisable">English (ต้นฉบับ)</button>
+                  </div>
+                  <small class="field-hint" id="thaiModSwitchHint">ต้องปิดเกมก่อนสลับภาษา • การเปลี่ยนจะมีผลเมื่อเปิดเกมครั้งถัดไป</small>
+                </div>
 
                 <div class="form-field">
-                  <label for="selectLarpLang">ภาษาแสดงผลของเมนู Larp</label>
-                  <select id="selectLarpLang">
-                    <option value="auto">Auto (ตามเครื่อง)</option>
-                    <option value="en">English (en)</option>
-                    <option value="zh-CN">简体中文 (zh-CN)</option>
-                    <option value="zh-TW">繁體中文 (zh-TW)</option>
-                    <option value="de">Deutsch (de)</option>
-                    <option value="fr">Français (fr)</option>
-                    <option value="es">Español (es)</option>
-                    <option value="pl">Polski (pl)</option>
-                    <option value="pt-BR">Português (pt-BR)</option>
-                    <option value="ru">Русский (ru)</option>
-                    <option value="tr">Türkçe (tr)</option>
-                  </select>
+                  <label>ดาวน์โหลด / จัดการไฟล์ม็อดภาษาไทย</label>
+                  <div class="thai-mod-actions">
+                    <button class="btn btn-primary" type="button" id="btnDownloadThaiMod">ดาวน์โหลด / อัปเดตม็อดภาษาไทย</button>
+                    <button class="btn btn-ghost" type="button" id="btnOpenThaiModDir">เปิดโฟลเดอร์ม็อด</button>
+                    <button class="btn btn-ghost" type="button" id="btnOpenThaiModLogs">เปิด Log ภาษาไทย</button>
+                  </div>
+                  <small class="field-hint" id="thaiModReleaseHint">ดาวน์โหลดหรือซ่อมแซมแพ็กเกจม็อดภาษาไทย (BPAG-ThaiMod.zip) ได้โดยตรงจากในแอพ</small>
+                </div>
+
+                <div class="form-field full-span hidden" id="thaiModDownloadBanner">
+                  <div class="download-banner">
+                    <div class="patch-progress-area">
+                      <div class="progress-header">
+                        <span id="thaiModDownloadText">กำลังดาวน์โหลดม็อดภาษาไทย...</span>
+                        <span id="thaiModDownloadMeta">0%</span>
+                      </div>
+                      <div class="progress-track">
+                        <div class="progress-fill" id="thaiModDownloadBar" style="width: 0%"></div>
+                      </div>
+                    </div>
+                    <button class="btn btn-danger" type="button" id="btnCancelThaiModDownload">ยกเลิก</button>
+                  </div>
+                </div>
+
+                <div class="form-field full-span">
+                  <div class="thai-mod-meta-box" id="thaiModMetaBox">
+                    <div class="thai-mod-meta-row">
+                      <span class="thai-mod-meta-label">สถานะตัวโหลด (Host):</span>
+                      <span class="thai-mod-meta-val" id="thaiModHostState">กำลังตรวจสอบ...</span>
+                    </div>
+                    <div class="thai-mod-meta-row">
+                      <span class="thai-mod-meta-label">ไฟล์คำแปล &amp; ฟอนต์ไทย:</span>
+                      <span class="thai-mod-meta-val" id="thaiModDataSummary">กำลังตรวจสอบ...</span>
+                    </div>
+                    <div class="thai-mod-meta-row">
+                      <span class="thai-mod-meta-label">รายละเอียด:</span>
+                      <span class="thai-mod-meta-val">Translation-only (Art&amp;Zack + ThaiHost) • ไม่มี Menyoo/Cheat • เก็บไว้ให้อัตโนมัติเมื่ออัปเดต VODKA</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- GRAPHICS TAB -->
+        <!-- GRAPHICS TAB (VODKA Native Graphics & Options) -->
         <section class="tab-view" id="tab-graphics">
           <div class="section-header">
             <div>
-              <h2>ตั้งค่ากราฟิกเกม</h2>
-              <p class="section-desc">ปรับหน้าจอเกม ความละเอียด DLSS/FSR Frame Generation และตัวเลือกเสริมผ่าน Larp (กด "บันทึกการตั้งค่า" ด้านขวา)</p>
+              <h2>ตั้งค่ากราฟิกเกม (VODKA)</h2>
+              <p class="section-desc">ปรับหน้าจอ ความละเอียด DLSS/FSR Frame Generation, Reflex, Ray Reconstruction และตัวเลือกเสริมของ VODKA ทั้งหมด (กด "บันทึกการตั้งค่า" ด้านขวา)</p>
             </div>
             <div class="header-actions">
               <span class="save-hint hidden" id="graphicsDirtyBadge">มีการแก้ไขที่ยังไม่บันทึก</span>
@@ -506,16 +560,16 @@
           <div class="settings-scroll" id="settingsPanelGraphics">
             <div class="panel-card" id="graphicsDisplayCard">
               <div class="card-header">
-                <h3>1. หน้าจอเกมและคุณภาพภาพ (ส่งผ่าน Larp เข้าตัวเกมโดยตรง)</h3>
+                <h3>1. หน้าจอเกม, Upscaler &amp; Frame Generation (VODKA)</h3>
                 <span class="exe-status-pill" id="graphicsLarpStatusPill">กำลังตรวจสอบ...</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-field">
-                  <label for="selectLarpDisplayMode">รูปแบบหน้าจอเกม (Display Mode)</label>
+                  <label for="selectLarpDisplayMode">รูปแบบหน้าจอเกม (Window Mode)</label>
                   <select id="selectLarpDisplayMode">
-                    <option value="auto">อัตโนมัติ (ตามเมนู F10 ในเกม)</option>
-                    <option value="borderless">เต็มจอไร้ขอบ (Borderless Fullscreen)</option>
+                    <option value="auto">อัตโนมัติ (Borderless ค่าเริ่มต้น)</option>
+                    <option value="borderless">เต็มจอไร้ขอบ (Borderless • แนะนำ)</option>
                     <option value="windowed">โหมดหน้าต่าง (Windowed)</option>
                   </select>
                 </div>
@@ -526,56 +580,46 @@
                     <option value="auto">อัตโนมัติ (ตามโหมด Console / F10)</option>
                     <option value="1920x1080">1920×1080 (Full HD • แนะนำ)</option>
                     <option value="2560x1440">2560×1440 (2K QHD)</option>
-                    <option value="3440x1440">3440×1440 (Ultrawide)</option>
+                    <option value="2560x1600">2560×1600 (16:10 WQXGA)</option>
+                    <option value="3440x1440">3440×1440 (Ultrawide 21:9)</option>
                     <option value="3840x2160">3840×2160 (4K UHD)</option>
+                    <option value="3840x2400">3840×2400 (16:10 4K+)</option>
                     <option value="1664x936">1664×936 (936p ประหยัด VRAM)</option>
                     <option value="1280x720">1280×720 (HD 720p ลื่นสุด)</option>
                   </select>
                 </div>
 
                 <div class="form-field">
-                  <label for="selectLarpStretch">การปรับสัดส่วนหน้าจอ (Stretch)</label>
-                  <select id="selectLarpStretch">
-                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
-                    <option value="1">ยืดภาพเต็มหน้าต่าง/จอ</option>
-                    <option value="0">คงสัดส่วนภาพเดิม (ไม่ยืด)</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="selectLarpExposure">ความสว่างหน้าจอเกม (Exposure EV)</label>
-                  <select id="selectLarpExposure">
-                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
-                    <option value="-1.0">-1.0 EV (มืดลงมาก)</option>
-                    <option value="-0.5">-0.5 EV (มืดลงเล็กน้อย)</option>
-                    <option value="0.0">0.0 EV (มาตรฐาน)</option>
-                    <option value="+0.5">+0.5 EV (สว่างขึ้น)</option>
-                    <option value="+1.0">+1.0 EV (สว่างชัดเจน)</option>
-                    <option value="+1.5">+1.5 EV (สว่างมาก)</option>
-                    <option value="+2.0">+2.0 EV (สว่างสูงสุด)</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="selectLarpUpscaler">ตัวช่วยเร่งภาพ (DLSS / FSR)</label>
+                  <label for="selectLarpUpscaler">ตัวช่วยเร่งภาพ (Upscaler)</label>
                   <select id="selectLarpUpscaler">
-                    <option value="auto">อัตโนมัติ (DLSS/FSR ตามการ์ดจอ)</option>
-                    <option value="dlss">NVIDIA DLSS</option>
-                    <option value="fsr">AMD FSR 3.1 / 4</option>
-                    <option value="off">ปิด (ใช้ภาพเดิมของเกม)</option>
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="dlss">NVIDIA DLSS (แนะนำสำหรับการ์ด RTX)</option>
+                    <option value="fsr">AMD FSR (ใช้ได้ทุกการ์ดจอ)</option>
+                    <option value="off">ปิด (ใช้ TAAU เดิมของตัวเกม)</option>
                   </select>
                 </div>
 
                 <div class="form-field">
-                  <label for="selectLarpUpscalerScale">ความละเอียดเรนเดอร์ (Render Scale)</label>
+                  <label for="selectLarpUpscalerScale">โหมด Upscaler (Render Scale)</label>
                   <select id="selectLarpUpscalerScale">
                     <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
-                    <option value="1">Native 100% (คมที่สุด)</option>
-                    <option value="0.77">Ultra Quality (77%)</option>
-                    <option value="0.667">Quality (67% • แนะนำ)</option>
-                    <option value="0.58">Balanced (58%)</option>
-                    <option value="0.5">Performance (50% • ลื่นขึ้น)</option>
-                    <option value="0.333">Ultra Performance (33%)</option>
+                    <option value="native">Native 100% / DLAA (คมที่สุด)</option>
+                    <option value="ultra quality">Ultra Quality (77%)</option>
+                    <option value="quality">Quality (67% • แนะนำ)</option>
+                    <option value="balanced">Balanced (58%)</option>
+                    <option value="performance">Performance (50% • ลื่นขึ้น)</option>
+                    <option value="ultra performance">Ultra Performance (33%)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaDlssPreset">DLSS Preset (โมเดล AI ของ NVIDIA)</label>
+                  <select id="selectVodkaDlssPreset">
+                    <option value="auto">ค่าเริ่มต้นของ VODKA</option>
+                    <option value="k">Preset K (Transformer • คมชัดแนะนำ)</option>
+                    <option value="j">Preset J (Transformer รุ่นก่อน)</option>
+                    <option value="m">Preset M (รุ่นใหม่)</option>
+                    <option value="e">Preset E (CNN เบาสเปค)</option>
                   </select>
                 </div>
 
@@ -597,8 +641,197 @@
                     <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
                     <option value="off">ปิด</option>
                     <option value="2x">2x (เพิ่มเฟรมเรต 2 เท่า)</option>
-                    <option value="3x">3x</option>
-                    <option value="4x">4x</option>
+                    <option value="3x">3x (สำหรับ RTX 50 / Multi-FG)</option>
+                    <option value="4x">4x (สำหรับ RTX 50 / Multi-FG)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaFrameGenerator">ตัวสร้างเฟรม (Frame Generator)</label>
+                  <select id="selectVodkaFrameGenerator">
+                    <option value="auto">อัตโนมัติ</option>
+                    <option value="dlss">NVIDIA DLSS Frame Gen (RTX 40/50)</option>
+                    <option value="fsr">AMD FSR Frame Gen (2x ใช้ได้ทุกการ์ดจอ)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaReflex">NVIDIA Reflex (ลดอาการหน่วง Input Lag)</label>
+                  <select id="selectVodkaReflex">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="off">ปิด</option>
+                    <option value="on">เปิด (On • แนะนำ)</option>
+                    <option value="boost">เปิด + Boost (ล็อกคล็อกการ์ดจอสูงสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaRayReconstruction">DLSS Ray Reconstruction (ลดนอยส์แสงเงา RT)</label>
+                  <select id="selectVodkaRayReconstruction">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="off">ปิด</option>
+                    <option value="on">เปิด (ใช้ nvngx_dlssd.dll)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card" id="graphicsDlss5Card">
+              <div class="card-header">
+                <h3>2. DLSS 5 Neural Rendering &amp; Reflex 2 Frame Warp (RTX)</h3>
+                <span class="exe-status-pill" id="dlss5StatusPill">กำลังตรวจสอบ...</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="selectVodkaNeuralRendering">DLSS 5 Neural Rendering (ทดลอง)</label>
+                  <select id="selectVodkaNeuralRendering">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="off">ปิด (ค่าเริ่มต้น)</option>
+                    <option value="on">เปิดใช้งาน (ต้องติดตั้งรันไทม์ DLSS 5 ด้านล่าง)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaNeuralRenderingScale">ความละเอียดโมเดล DLSS 5 (Neural Rendering Resolution)</label>
+                  <select id="selectVodkaNeuralRenderingScale">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="100%">100% (รายละเอียดสูงสุด)</option>
+                    <option value="75%">75% (สมดุล)</option>
+                    <option value="50%">50% (ลดภาระการ์ดจอ)</option>
+                    <option value="25%">25% (เบาที่สุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaFrameWarp">NVIDIA Reflex 2 Frame Warp (ลดความหน่วงกล้อง)</label>
+                  <select id="selectVodkaFrameWarp">
+                    <option value="auto">อัตโนมัติ (ตามเมนู F10)</option>
+                    <option value="off">ปิด (ค่าเริ่มต้น)</option>
+                    <option value="on">เปิดใช้งาน (ใช้ nvngx_latewarp.dll ในตัวแอพ)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaFrameWarpReach">Frame Warp Reach (องศาการหมุนภาพสูงสุด)</label>
+                  <select id="selectVodkaFrameWarpReach">
+                    <option value="auto">อัตโนมัติ (ค่าเริ่มต้น VODKA)</option>
+                    <option value="1.0">1.0° (นุ่มนวล)</option>
+                    <option value="1.5">1.5°</option>
+                    <option value="1.9">1.9° (แนะนำ • คมสะอาด)</option>
+                    <option value="2.5">2.5°</option>
+                    <option value="3.0">3.0°</option>
+                    <option value="4.0">4.0° (สูงสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field full-span">
+                  <label>ติดตั้งรันไทม์ DLSS 5 (`nvngx_dlssnr.dll` — ดาวน์โหลดเพิ่มเฉพาะคนที่ต้องการใช้ ตรวจ SHA-256 อัตโนมัติ)</label>
+                  <div class="thai-mod-actions">
+                    <button class="btn btn-primary" type="button" id="btnInstallDlss5Rtx2040">ดาวน์โหลด DLSS 5 (RTX 20/30/40 • openNR)</button>
+                    <button class="btn btn-secondary" type="button" id="btnInstallDlss5Rtx50">ดาวน์โหลด DLSS 5 (RTX 50 • NVIDIA-signed)</button>
+                    <button class="btn btn-ghost hidden" type="button" id="btnRemoveDlss5">ลบไฟล์ DLSS 5</button>
+                  </div>
+                  <small class="field-hint" id="dlss5RuntimeHint">แพ็กเกจต้นฉบับ ~711 MB (ตรวจ SHA-256 และแตกเฉพาะไฟล์ nvngx_dlssnr.dll ลง bin\dlss หรือ bin\dlss-nr-compat อัตโนมัติ)</small>
+                </div>
+
+                <div class="form-field full-span hidden" id="dlss5DownloadBanner">
+                  <div class="download-banner">
+                    <div class="patch-progress-area">
+                      <div class="progress-header">
+                        <span id="dlss5DownloadText">กำลังดาวน์โหลด DLSS 5...</span>
+                        <span id="dlss5DownloadMeta">0%</span>
+                      </div>
+                      <div class="progress-track">
+                        <div class="progress-fill" id="dlss5DownloadBar" style="width: 0%"></div>
+                      </div>
+                    </div>
+                    <button class="btn btn-danger" type="button" id="btnCancelDlss5Download">ยกเลิก</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card" id="graphicsTuningCard">
+              <div class="card-header">
+                <h3>3. ปรับแต่งรายละเอียดภาพ, VRAM &amp; CPU (VODKA Tuning)</h3>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="selectVodkaTextureDetail">รายละเอียด Texture (ช่วยลดการใช้ VRAM)</label>
+                  <select id="selectVodkaTextureDetail">
+                    <option value="auto">อัตโนมัติ (Full)</option>
+                    <option value="full">Full (คมชัดเต็มความละเอียด)</option>
+                    <option value="1 level down">ลดลง 1 ระดับ (ประหยัด VRAM มาก)</option>
+                    <option value="2 levels down">ลดลง 2 ระดับ (สำหรับการ์ด VRAM น้อย)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaDrawScale">ระยะการมองเห็นวัตถุ (Draw Distance Scale)</label>
+                  <select id="selectVodkaDrawScale">
+                    <option value="auto">อัตโนมัติ (100%)</option>
+                    <option value="50%">50% (ลดภาระ CPU สูงสุด)</option>
+                    <option value="70%">70% (ลื่นขึ้น)</option>
+                    <option value="80%">80%</option>
+                    <option value="90%">90%</option>
+                    <option value="100%">100% (มาตรฐาน)</option>
+                    <option value="125%">125% (ไกลขึ้น)</option>
+                    <option value="150%">150% (ไกลสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaCrowdDensity">ความหนาแน่นคนเดินถนน (Crowd Density)</label>
+                  <select id="selectVodkaCrowdDensity">
+                    <option value="auto">อัตโนมัติ (100%)</option>
+                    <option value="0%">0% (ไม่มีคน)</option>
+                    <option value="25%">25% (ประหยัด CPU)</option>
+                    <option value="50%">50%</option>
+                    <option value="75%">75%</option>
+                    <option value="100%">100% (มาตรฐาน)</option>
+                    <option value="125%">125%</option>
+                    <option value="150%">150% (คึกคักสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaTrafficDensity">ความหนาแน่นรถบนถนน (Traffic Density)</label>
+                  <select id="selectVodkaTrafficDensity">
+                    <option value="auto">อัตโนมัติ (100%)</option>
+                    <option value="0%">0% (ไม่มีรถ)</option>
+                    <option value="25%">25% (ประหยัด CPU)</option>
+                    <option value="50%">50%</option>
+                    <option value="75%">75%</option>
+                    <option value="100%">100% (มาตรฐาน)</option>
+                    <option value="125%">125%</option>
+                    <option value="150%">150% (รถแน่นสุด)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaSubrenderWorkers">Subrender Workers (เธรดช่วยเรนเดอร์ CPU)</label>
+                  <select id="selectVodkaSubrenderWorkers">
+                    <option value="auto">ค่าเริ่มต้น VODKA (8 เธรด)</option>
+                    <option value="2">2 เธรด</option>
+                    <option value="4">4 เธรด</option>
+                    <option value="6">6 เธรด</option>
+                    <option value="8">8 เธรด (แนะนำ)</option>
+                    <option value="12">12 เธรด</option>
+                    <option value="16">16 เธรด</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="selectVodkaMipBias">Texture MIP Bias (ความคมเท็กซ์เจอร์ระยะไกล)</label>
+                  <select id="selectVodkaMipBias">
+                    <option value="auto">อัตโนมัติ (ตาม Upscaler)</option>
+                    <option value="-1.0">-1.0 (คมจัด)</option>
+                    <option value="-0.5">-0.5 (คมขึ้นเล็กน้อย)</option>
+                    <option value="0">0.0 (มาตรฐาน)</option>
+                    <option value="0.5">+0.5 (นุ่มลง)</option>
+                    <option value="1.0">+1.0 (ประหยัดแบนด์วิดท์)</option>
                   </select>
                 </div>
               </div>
@@ -606,16 +839,22 @@
 
             <div class="panel-card" id="graphicsOptionsCard">
               <div class="card-header">
-                <h3>2. ตัวเลือกเสริมตอนเปิดเกม</h3>
+                <h3>4. ตัวเลือกเสริม VODKA &amp; จอย DualSense</h3>
               </div>
 
               <div class="switch-grid">
-                <label class="switch-label"><input type="checkbox" id="chkLarpSkipIntro" /><span>ข้ามวิดีโอ Intro เข้าเกมไวขึ้น</span></label>
-                <label class="switch-label"><input type="checkbox" id="chkLarpTrainer" /><span>เปิดเมนู Trainer (ปุ่ม F9 / F10)</span></label>
-                <label class="switch-label"><input type="checkbox" id="chkLarpDsTriggers" /><span>รองรับสั่นไกจอย DualSense</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpSkipIntro" /><span>ข้ามวิดีโอ Intro เข้าเกมไวขึ้น (-skipToIIS)</span></label>
                 <label class="switch-label"><input type="checkbox" id="chkLarpPerfOverlay" /><span>แสดงแถบ FPS / VRAM (F9) ตลอดเวลา</span></label>
-                <label class="switch-label"><input type="checkbox" id="chkLarpMfgUnlocker" /><span>MFG Unlocker (RTX 30 Series)</span></label>
-                <label class="switch-label"><input type="checkbox" id="chkLarpHdr" /><span>เปิดภาพ HDR10 (สำหรับจอที่รองรับ)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpHdr" /><span>เปิดภาพ HDR10 (BT.2020 สำหรับจอที่รองรับ)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaUltrawide" /><span>เปิดโหมด Ultrawide (VI-Ultrawide ในตัว VODKA)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaAllowTearing" /><span>Allow Tearing (ลด Input Lag เมื่อปิด VSync)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaVsync" /><span>เปิด VSync (ป้องกันภาพฉีกขาด)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaLazyPipelines" /><span>Lazy Pipelines (ลดกระตุกช่วงโหลด Shader)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaWeatherFix" /><span>Weather Fix (แก้บั๊กสภาพอากาศของ VODKA)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaDisableDof" /><span>ปิด Depth of Field (ภาพคมทั้งฉากไม่เบลอหลัง)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaUnlockPacks" /><span>ปลดล็อกแพ็กเสริม Ultimate Edition &amp; Vice City Pack</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkLarpDsTriggers" /><span>จอย DualSense: ไกปืนปรับแรงต้าน (Adaptive Triggers)</span></label>
+                <label class="switch-label"><input type="checkbox" id="chkVodkaDsHaptics" /><span>จอย DualSense: ระบบสั่น Haptics</span></label>
               </div>
             </div>
           </div>
@@ -707,7 +946,7 @@
           <div class="section-header">
             <div>
               <h2>บันทึกการทำงาน (System Console)</h2>
-              <p class="section-desc">ดูสถานะการติดตั้ง Larp การจัดการเซฟเกม และข้อความจากตัวเกมแบบเรียลไทม์</p>
+              <p class="section-desc">ดูสถานะการติดตั้ง VODKA การจัดการเซฟเกม และข้อความจากตัวเกมแบบเรียลไทม์</p>
             </div>
             <div class="header-actions">
               <button class="btn btn-secondary" id="btnClearLogs">ล้างบันทึก</button>
