@@ -5,8 +5,20 @@ const OPCODE_HANDSHAKE = 0;
 const OPCODE_FRAME = 1;
 const OPCODE_CLOSE = 2;
 const RECONNECT_MS = 15000;
+const FPS_UPDATE_MIN_INTERVAL_MS = 5000;
 const DEFAULT_DISCORD_CLIENT_ID = '1445160676522856458';
 const DEFAULT_DISCORD_LARGE_IMAGE = 'https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=512';
+
+function parseLiveFpsFromLog(text) {
+  if (!text || typeof text !== 'string') return null;
+  // Matches VODKA / Larp host.rs log lines: "59.8 fps, 16.7 ms/frame ..." or "| larp 60 fps 16.7 ms/frame"
+  const match = text.match(/(\d+(?:\.\d+)?)\s*fps,\s*\d+(?:\.\d+)?\s*ms\/frame/i)
+    || text.match(/\|\s*larp\s+(\d+(?:\.\d+)?)\s*fps\b/i);
+  if (!match?.[1]) return null;
+  const val = Number(match[1]);
+  if (!Number.isFinite(val) || val < 0 || val > 999) return null;
+  return Math.round(val);
+}
 
 function encodeRpcFrame(opcode, payloadObj) {
   const jsonBuf = Buffer.from(JSON.stringify(payloadObj), 'utf8');
@@ -46,9 +58,25 @@ function decodeRpcFrames(buffer) {
   };
 }
 
-function buildPresenceActivity(config = {}, startEpochSec = Math.floor(Date.now() / 1000)) {
-  const details = (config.discordDetails || 'In the launcher').trim();
-  const state = (config.discordState || 'Getting ready to play').trim();
+function buildPresenceActivity(config = {}, startEpochSec = Math.floor(Date.now() / 1000), playingState = null) {
+  const isPlaying = Boolean(playingState?.playing);
+  let details = (config.discordDetails || 'In the launcher').trim();
+  let state = (config.discordState || 'Getting ready to play').trim();
+  let effectiveStart = Number(startEpochSec) || Math.floor(Date.now() / 1000);
+
+  if (isPlaying) {
+    const consoleLabel = playingState.consoleMode === 'series-x' ? 'Series X' : 'Series S';
+    const hasLiveFps = typeof playingState.fps === 'number' && Number.isFinite(playingState.fps) && playingState.fps >= 0;
+    const capFps = playingState.targetFps ? String(playingState.targetFps).trim() : '';
+    details = 'Playing GTA VI';
+    state = hasLiveFps
+      ? `${Math.round(playingState.fps)} FPS • ${consoleLabel}`
+      : (capFps ? `Starting (Cap ${capFps} FPS) • ${consoleLabel}` : `In-Game • ${consoleLabel}`);
+    if (playingState.startedAt) {
+      effectiveStart = Math.floor(Number(playingState.startedAt) / 1000) || effectiveStart;
+    }
+  }
+
   const largeImage = (config.discordLargeImage || DEFAULT_DISCORD_LARGE_IMAGE).trim();
   const buttonLabel = (config.discordButtonLabel || 'BPAG Launcher').trim().slice(0, 32);
   const buttonUrl = /^https?:\/\//i.test(config.discordButtonUrl || '')
@@ -60,7 +88,7 @@ function buildPresenceActivity(config = {}, startEpochSec = Math.floor(Date.now(
     details,
     state,
     timestamps: {
-      start: Number(startEpochSec) || Math.floor(Date.now() / 1000)
+      start: effectiveStart
     },
     assets: {
       large_image: largeImage,
@@ -116,7 +144,7 @@ function connectFirstDiscordPipe(maxIndex = 9, pipeFactory = null) {
   });
 }
 
-function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFactory = null } = {}) {
+function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFactory = null, fpsMinIntervalMs = FPS_UPDATE_MIN_INTERVAL_MS } = {}) {
   const sessionStartSec = Math.floor(Date.now() / 1000);
   let currentCfg = {
     enabled: true,
@@ -127,6 +155,15 @@ function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFacto
     buttonLabel: 'BPAG Launcher',
     buttonUrl: 'https://github.com/fgvur25-creator/bpag-launcher'
   };
+  let playingState = {
+    playing: false,
+    fps: null,
+    targetFps: '60',
+    consoleMode: 'series-s',
+    startedAt: null
+  };
+  let lastFpsSentAt = 0;
+  let lastSentFps = null;
   let socket = null;
   let rxBuffer = Buffer.alloc(0);
   let reconnectTimer = null;
@@ -168,7 +205,7 @@ function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFacto
       discordLargeImage: currentCfg.largeImage,
       discordButtonLabel: currentCfg.buttonLabel,
       discordButtonUrl: currentCfg.buttonUrl
-    }, sessionStartSec);
+    }, sessionStartSec, playingState);
 
     socket.write(encodeRpcFrame(OPCODE_FRAME, {
       cmd: 'SET_ACTIVITY',
@@ -309,6 +346,45 @@ function createDiscordRpcClient({ onStatusChange = null, onLog = null, pipeFacto
       return statusState;
     },
 
+    setPlayingState(nextState = {}) {
+      const wasPlaying = playingState.playing;
+      const nextPlaying = Boolean(nextState.playing);
+      const nextFps = typeof nextState.fps === 'number' && Number.isFinite(nextState.fps)
+        ? Math.round(nextState.fps)
+        : (nextState.fps === null ? null : playingState.fps);
+
+      playingState = {
+        playing: nextPlaying,
+        fps: nextPlaying ? nextFps : null,
+        targetFps: nextState.targetFps ?? playingState.targetFps,
+        consoleMode: nextState.consoleMode ?? playingState.consoleMode,
+        startedAt: nextPlaying ? (nextState.startedAt ?? playingState.startedAt ?? Date.now()) : null
+      };
+
+      if (!currentCfg.enabled || !socket || !ready || socket.destroyed) {
+        return;
+      }
+
+      const modeChanged = wasPlaying !== nextPlaying;
+      if (modeChanged) {
+        lastSentFps = playingState.fps;
+        lastFpsSentAt = Date.now();
+        sendActivity();
+        return;
+      }
+
+      if (nextPlaying && nextFps !== null) {
+        const now = Date.now();
+        const isFirstFps = lastSentFps === null;
+        const fpsChanged = nextFps !== lastSentFps;
+        if (isFirstFps || (fpsChanged && now - lastFpsSentAt >= fpsMinIntervalMs)) {
+          lastSentFps = nextFps;
+          lastFpsSentAt = now;
+          sendActivity();
+        }
+      }
+    },
+
     getStatus() {
       return statusState;
     },
@@ -327,6 +403,7 @@ module.exports = {
   OPCODE_CLOSE,
   encodeRpcFrame,
   decodeRpcFrames,
+  parseLiveFpsFromLog,
   buildPresenceActivity,
   createDiscordRpcClient
 };

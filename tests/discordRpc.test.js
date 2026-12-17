@@ -8,6 +8,7 @@ const {
   OPCODE_CLOSE,
   encodeRpcFrame,
   decodeRpcFrames,
+  parseLiveFpsFromLog,
   buildPresenceActivity,
   createDiscordRpcClient
 } = require('../src/main/discordRpc');
@@ -95,6 +96,39 @@ test('createDiscordRpcClient handshakes and sends SET_ACTIVITY on READY', async 
   assert.equal(sentFrames[1].payload.args.activity.details, 'In the launcher');
   assert.equal(sentFrames[1].payload.args.activity.state, 'Getting ready to play');
   assert.equal(sentFrames[1].payload.args.activity.buttons[0].label, 'BPAG Launcher');
+
+  // Switch to playing state -> shows Playing GTA VI + Starting Cap FPS
+  client.setPlayingState({
+    playing: true,
+    fps: null,
+    targetFps: '60',
+    consoleMode: 'series-s',
+    startedAt: 1700001000000
+  });
+  const playingAct = sentFrames[sentFrames.length - 1].payload.args.activity;
+  assert.equal(playingAct.details, 'Playing GTA VI');
+  assert.equal(playingAct.state, 'Starting (Cap 60 FPS) • Series S');
+  assert.equal(playingAct.timestamps.start, 1700001000);
+
+  // Live FPS parsed from VODKA log updates Discord presence immediately on first reading
+  const parsed = parseLiveFpsFromLog('2026-12-17T12:00:00Z INFO larp_gpu::host: 58.6 fps, 17.1 ms/frame (4.2 ms preparing)');
+  assert.equal(parsed, 59);
+  client.setPlayingState({
+    playing: true,
+    fps: parsed,
+    targetFps: '60',
+    consoleMode: 'series-s',
+    startedAt: 1700001000000
+  });
+  const liveFpsAct = sentFrames[sentFrames.length - 1].payload.args.activity;
+  assert.equal(liveFpsAct.details, 'Playing GTA VI');
+  assert.equal(liveFpsAct.state, '59 FPS • Series S');
+
+  // Exit game -> reverts back to In the launcher
+  client.setPlayingState({ playing: false });
+  const backAct = sentFrames[sentFrames.length - 1].payload.args.activity;
+  assert.equal(backAct.details, 'In the launcher');
+  assert.equal(backAct.state, 'Getting ready to play');
 
   client.stop();
   assert.equal(sentFrames.some((f) => f.opcode === OPCODE_CLOSE), true);

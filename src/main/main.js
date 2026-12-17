@@ -35,7 +35,7 @@ const {
   downloadLarpReleaseAsset
 } = require('./larpReleaseService');
 const { createOrUpdateWindowsShortcuts } = require('./shortcutManager');
-const { createDiscordRpcClient } = require('./discordRpc');
+const { createDiscordRpcClient, parseLiveFpsFromLog } = require('./discordRpc');
 const {
   resolveGameSaveDataDir,
   importSaveSourceToAllLocations,
@@ -294,22 +294,49 @@ function launchConfiguredGame() {
 
     activeGameProcess = child;
     gameStartedAt = Date.now();
-    sendToRenderer('game:status', { running: true, startedAt: gameStartedAt, pid: child.pid });
+    sendToRenderer('game:status', { running: true, startedAt: gameStartedAt, pid: child.pid, liveFps: null });
+    discordRpcClient?.setPlayingState({
+      playing: true,
+      fps: null,
+      targetFps: currentConfig.larpFrameRate || '60',
+      consoleMode: currentConfig.larpConsole || 'series-s',
+      startedAt: gameStartedAt
+    });
 
     if (currentConfig.onLaunchAction === 'minimize') {
       mainWindow?.minimize();
     }
 
+    const handleGameOutputFps = (text) => {
+      const fps = parseLiveFpsFromLog(text);
+      if (fps !== null) {
+        discordRpcClient?.setPlayingState({
+          playing: true,
+          fps,
+          targetFps: currentConfig.larpFrameRate || '60',
+          consoleMode: currentConfig.larpConsole || 'series-s',
+          startedAt: gameStartedAt
+        });
+        sendToRenderer('game:status', { running: true, startedAt: gameStartedAt, pid: child.pid, liveFps: fps });
+      }
+    };
+
     child.stdout?.on('data', (chunk) => {
       playLogStream?.write(chunk);
       const line = chunk.toString('utf8').trim();
-      if (line) appendLog('game', line);
+      if (line) {
+        appendLog('game', line);
+        handleGameOutputFps(line);
+      }
     });
 
     child.stderr?.on('data', (chunk) => {
       playLogStream?.write(chunk);
       const line = chunk.toString('utf8').trim();
-      if (line) appendLog('warn', `[stderr] ${line}`);
+      if (line) {
+        appendLog('warn', `[stderr] ${line}`);
+        handleGameOutputFps(line);
+      }
     });
 
     child.on('error', (err) => {
@@ -317,7 +344,8 @@ function launchConfiguredGame() {
       appendLog('error', `เกิดข้อผิดพลาดระหว่างรันเกม: ${err.message}`);
       activeGameProcess = null;
       gameStartedAt = null;
-      sendToRenderer('game:status', { running: false, startedAt: null });
+      discordRpcClient?.setPlayingState({ playing: false });
+      sendToRenderer('game:status', { running: false, startedAt: null, liveFps: null });
     });
 
     child.on('exit', (code, signal) => {
@@ -325,6 +353,7 @@ function launchConfiguredGame() {
       const elapsedSec = gameStartedAt ? Math.max(0, Math.round((Date.now() - gameStartedAt) / 1000)) : 0;
       activeGameProcess = null;
       gameStartedAt = null;
+      discordRpcClient?.setPlayingState({ playing: false });
 
       if (spec.mode === 'larp') {
         const playLogPath = path.join(currentConfig.larpDir || '', 'logs', 'play.log');

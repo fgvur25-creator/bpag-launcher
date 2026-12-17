@@ -21,6 +21,7 @@ const state = {
   launchPreview: '',
   isInstallingLarp: false,
   gameRunning: false,
+  liveFps: null,
   selectedDisplayMode: 'borderless',
   dirty: false,
   appUpdate: null,
@@ -710,7 +711,7 @@ function renderThaiModUi() {
     } else if (info?.installed) {
       downloadBtn.textContent = 'ดาวน์โหลด / ซ่อมแซมม็อดภาษาไทย';
     } else {
-      downloadBtn.textContent = 'ดาวน์โหลดม็อดภาษาไทย';
+      downloadBtn.textContent = 'ดาวน์โหลดม็อด';
     }
   }
   if (releaseHintEl) {
@@ -731,7 +732,7 @@ function renderThaiModUi() {
     if (state.isDownloadingThaiMod) {
       instStatusEl.textContent = 'กำลังดาวน์โหลดและติดตั้งม็อดภาษาไทย...';
     } else if (!info || !info.installed) {
-      instStatusEl.textContent = 'ยังไม่ได้ติดตั้ง — กด "โหลดม็อดภาษาไทย" เพื่อติดตั้งในแอพได้ทันที';
+      instStatusEl.textContent = 'ยังไม่ได้ติดตั้ง — กด "ดาวน์โหลดม็อด" เพื่อติดตั้งในแอพได้ทันที';
     } else if (info.enabled) {
       instStatusEl.textContent = `เปิดใช้งานภาษาไทยอยู่ (คำแปล ${formatBytes(info.stringsSizeBytes)} + ฟอนต์ไทย)`;
     } else {
@@ -742,7 +743,7 @@ function renderThaiModUi() {
     instDlBtn.disabled = busy;
     instDlBtn.textContent = state.isDownloadingThaiMod
       ? 'กำลังโหลด...'
-      : (info?.installed ? 'อัปเดต / ซ่อมม็อดไทย' : 'โหลดม็อดภาษาไทย');
+      : (info?.installed ? 'อัปเดต / ซ่อมม็อดไทย' : 'ดาวน์โหลดม็อด');
   }
   if (instToggleBtn) {
     instToggleBtn.disabled = busy || !info?.installed;
@@ -917,10 +918,11 @@ function renderPrimaryPlayButton() {
 
   if (state.gameRunning) {
     btn.disabled = true;
-    label.textContent = 'RUNNING...';
-    processBadge.textContent = 'เกมกำลังทำงาน';
+    const fpsSuffix = typeof state.liveFps === 'number' ? ` (${state.liveFps} FPS)` : '';
+    label.textContent = typeof state.liveFps === 'number' ? `RUNNING • ${state.liveFps} FPS` : 'RUNNING...';
+    processBadge.textContent = `เกมกำลังทำงาน${fpsSuffix}`;
     processBadge.className = 'status-badge ready';
-    dockStatus.textContent = 'สถานะ: ตัวเกมกำลังทำงานอยู่';
+    dockStatus.textContent = `สถานะ: ตัวเกมกำลังทำงานอยู่${fpsSuffix}`;
     dockFill.style.width = '100%';
     return;
   }
@@ -2103,6 +2105,7 @@ function bindEvents() {
 
   window.launcherAPI.game.onStatusChange((status) => {
     state.gameRunning = Boolean(status.running);
+    state.liveFps = state.gameRunning && typeof status.liveFps === 'number' ? status.liveFps : null;
     if (status.larpInfo) {
       state.larpInfo = status.larpInfo;
     }
